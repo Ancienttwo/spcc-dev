@@ -197,7 +197,7 @@ void main() {
 #endif
   vec4 w = m * vec4(position, 1.0);
   vWorld = w.xyz;
-  vN = normalize(mat3(m) * normal);
+  vN = mat3(m) * normal; // spcc-dev: zero for packed glbs, which carry no normals
   vUv = uv;
   gl_Position = projectionMatrix * viewMatrix * w;
 }
@@ -230,8 +230,9 @@ float sunVisible(vec3 w, vec3 N) {
   return smoothstep(0.15, 0.85, vis / 9.0);
 }
 void main() {
-  vec3 N = normalize(vN);
-  if (!gl_FrontFacing) N = -N;
+  // spcc-dev: packed glbs drop their flat normals; the face's own comes from the screen-space slope,
+  // and like a flipped back-face normal it already points at the camera
+  vec3 N = dot(vN, vN) > 1e-6 ? normalize(vN) * (gl_FrontFacing ? 1.0 : -1.0) : normalize(cross(dFdx(vWorld), dFdy(vWorld)));
   vec3 base = uBase;
   if (uHasMap > 0.5) base *= texture(tBase, vUv).rgb;
   // two tones and a clean turn, as the figures are painted (cel.js); cloud shade passes over too

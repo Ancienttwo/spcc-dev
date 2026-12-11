@@ -1,0 +1,44 @@
+{
+  "dataset": "Lands Department 3D Visualisation Map, non-textured GLTF0, tile based",
+  "source": "https://data.gov.hk/en-data/dataset/hk-landsd-openmap-3d-visualisation-map-tile-based-models",
+  "terms": "https://data.gov.hk/en/terms-and-conditions",
+  "downloaded": "2026-12-11",
+  "sheets": [
+    {
+      "id": "11-SW-8D",
+      "file": "3DVM_nontextured_GLTF0_11-SW-8D.zip",
+      "bytes": 62837570,
+      "sha256": "ac13d1e01559d6cb4fdaf9b74d751d13f8c219add7f0791718c7024b93ff622e"
+    },
+    {
+      "id": "11-SW-9C",
+      "file": "3DVM_nontextured_GLTF0_11-SW-9C.zip",
+      "bytes": 46583229,
+      "sha256": "7c119f0274c2273432399cebab701e8d0f7980377999f3ec4b5cca9c2050ec74"
+    },
+    {
+      "id": "11-SW-13B",
+      "file": "3DVM_nontextured_GLTF0_11-SW-13B.zip",
+      "bytes": 56690289,
+      "sha256": "ccfb5c33f76cdc8a46e3c16097e623c937122fad48b9e066b16c2b814370a465"
+    },
+    {
+      "id": "11-SW-13D",
+      "file": "3DVM_nontextured_GLTF0_11-SW-13D.zip",
+      "bytes": 55089798,
+      "sha256": "5a1189fae093f49fe514af900da9b9aa4019850c0393e6f4f168847ccd9ad87a"
+    },
+    {
+      "id": "11-SW-14A",
+      "file": "3DVM_nontextured_GLTF0_11-SW-14A.zip",
+      "bytes": 57213855,
+      "sha256": "7d0e35d9e634b02c7eee6f8568b16a18c44b2c5411974d32f268d43bce58abff"
+    },
+    {
+      "id": "11-SW-14C",
+      "file": "3DVM_nontextured_GLTF0_11-SW-14C.zip",
+      "bytes": 56758709,
+      "sha256": "4c7e884eb6e38088f93e1dff09eba9885a17c11f7749db240664031c64364821"
+    }
+  ]
+}

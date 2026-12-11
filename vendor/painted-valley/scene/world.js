@@ -11,11 +11,12 @@ export const TARN = { at: [99999, 99999], rx: 1, rz: 1, level: -999 };
 export function fromValley(u, v) {
   return [u * DX - v * DZ, u * DZ + v * DX];
 }
+import { HEIGHT_OFFSET, HEIGHT_STEP, loadTerrain } from '../../../src/scene/terrainPack.ts';
 const base = '/scene/';
-const HEIGHT = new Float32Array(await (await fetch(base + 'height.f32')).arrayBuffer());
-const GC = new Uint8Array(await (await fetch(base + 'gc.u8')).arrayBuffer());
 const COLS = 1501;
 const ROWS = 1751;
+// spcc-dev: terrain is served packed (16-bit, row differences, gzip); see src/scene/terrainPack.ts
+const { height: HEIGHT, groundClass: GC } = await loadTerrain(base, { cols: COLS, rows: ROWS, step: HEIGHT_STEP, offset: HEIGHT_OFFSET });
 // data box in site X/Y
 const X0 = -565;
 const X1 = 935;
