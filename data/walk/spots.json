@@ -1,0 +1,361 @@
+{
+ "note": "Teleport spots and walk checks, site metres [X, Y]. 'spots' are offered in the walk page's menu. Each 'reach' point must be walkable and joined to the spot it names. Each 'blocked' point must not be walkable, for the reason given.",
+ "start": "back_gate",
+ "spots": [
+  {
+   "id": "back_gate",
+   "zh": "後門",
+   "en": "Back gate",
+   "at": [
+    -41,
+    18
+   ],
+   "face": [
+    0,
+    1
+   ]
+  },
+  {
+   "id": "front_gate",
+   "zh": "正門",
+   "en": "Front gate",
+   "at": [
+    18,
+    -12
+   ],
+   "face": [
+    0,
+    1
+   ]
+  },
+  {
+   "id": "courtyard",
+   "zh": "庭院",
+   "en": "Courtyard",
+   "at": [
+    -10,
+    2
+   ],
+   "face": [
+    1,
+    0
+   ]
+  },
+  {
+   "id": "tram_side",
+   "zh": "纜車旁",
+   "en": "By the tram",
+   "at": [
+    -15,
+    58
+   ],
+   "face": [
+    -1,
+    0.4
+   ]
+  },
+  {
+   "id": "road",
+   "zh": "山下大路",
+   "en": "The road below",
+   "at": [
+    60,
+    78
+   ],
+   "face": [
+    1,
+    0
+   ]
+  },
+  {
+   "id": "aviary",
+   "zh": "鳥園旁",
+   "en": "By the aviary",
+   "at": [
+    228,
+    118
+   ],
+   "face": [
+    1,
+    0
+   ]
+  },
+  {
+   "id": "park_top",
+   "zh": "公園高處",
+   "en": "Top of the park",
+   "at": [
+    330,
+    262
+   ],
+   "face": [
+    0,
+    -1
+   ]
+  }
+ ],
+ "reach": [
+  {
+   "at": [
+    -38,
+    24
+   ],
+   "joins": "back_gate",
+   "why": "Tramway Path just past the back gate"
+  },
+  {
+   "at": [
+    -30,
+    36
+   ],
+   "joins": "back_gate",
+   "why": "Tramway Path beside the tram"
+  },
+  {
+   "at": [
+    -18,
+    54
+   ],
+   "joins": "back_gate",
+   "why": "Tramway Path halfway down"
+  },
+  {
+   "at": [
+    -12,
+    64
+   ],
+   "joins": "back_gate",
+   "why": "Tramway Path, lower part"
+  },
+  {
+   "at": [
+    -4,
+    79
+   ],
+   "joins": "back_gate",
+   "why": "foot of Tramway Path at the station"
+  },
+  {
+   "at": [
+    10,
+    83
+   ],
+   "joins": "back_gate",
+   "why": "Kennedy Road east of the station"
+  },
+  {
+   "at": [
+    40,
+    76
+   ],
+   "joins": "back_gate",
+   "why": "Kennedy Road below the campus"
+  },
+  {
+   "at": [
+    80,
+    80
+   ],
+   "joins": "back_gate",
+   "why": "Kennedy Road"
+  },
+  {
+   "at": [
+    120,
+    84
+   ],
+   "joins": "back_gate",
+   "why": "Kennedy Road"
+  },
+  {
+   "at": [
+    170,
+    86
+   ],
+   "joins": "back_gate",
+   "why": "Kennedy Road at the park"
+  },
+  {
+   "at": [
+    220,
+    84
+   ],
+   "joins": "back_gate",
+   "why": "park edge by the road"
+  },
+  {
+   "at": [
+    270,
+    80
+   ],
+   "joins": "back_gate",
+   "why": "park edge by the road"
+  },
+  {
+   "at": [
+    200,
+    120
+   ],
+   "joins": "back_gate",
+   "why": "park, west part"
+  },
+  {
+   "at": [
+    260,
+    180
+   ],
+   "joins": "back_gate",
+   "why": "park, middle"
+  },
+  {
+   "at": [
+    300,
+    220
+   ],
+   "joins": "back_gate",
+   "why": "park, upper middle"
+  },
+  {
+   "at": [
+    350,
+    150
+   ],
+   "joins": "back_gate",
+   "why": "park, east part"
+  },
+  {
+   "at": [
+    400,
+    200
+   ],
+   "joins": "back_gate",
+   "why": "park, east part"
+  },
+  {
+   "at": [
+    440,
+    270
+   ],
+   "joins": "back_gate",
+   "why": "park, far corner"
+  },
+  {
+   "at": [
+    330,
+    262
+   ],
+   "joins": "back_gate",
+   "why": "top of the park"
+  },
+  {
+   "at": [
+    -8,
+    4
+   ],
+   "joins": "courtyard",
+   "why": "courtyard"
+  },
+  {
+   "at": [
+    25,
+    -10
+   ],
+   "joins": "front_gate",
+   "why": "in front of the portico"
+  },
+  {
+   "at": [
+    10,
+    -14
+   ],
+   "joins": "front_gate",
+   "why": "front drive"
+  }
+ ],
+ "blocked": [
+  {
+   "at": [
+    -43,
+    25
+   ],
+   "why": "on the tram track"
+  },
+  {
+   "at": [
+    -34,
+    40
+   ],
+   "why": "on the tram track"
+  },
+  {
+   "at": [
+    -26,
+    52
+   ],
+   "why": "on the tram track"
+  },
+  {
+   "at": [
+    0,
+    -15
+   ],
+   "why": "inside a school building"
+  },
+  {
+   "at": [
+    30,
+    10
+   ],
+   "why": "inside the East Wing"
+  },
+  {
+   "at": [
+    0,
+    50
+   ],
+   "why": "off-campus building by the road"
+  },
+  {
+   "at": [
+    100,
+    30
+   ],
+   "why": "city block, view only"
+  },
+  {
+   "at": [
+    100,
+    200
+   ],
+   "why": "outside the park, view only"
+  },
+  {
+   "at": [
+    -55,
+    40
+   ],
+   "why": "across the tram, view only"
+  },
+  {
+   "at": [
+    500,
+    100
+   ],
+   "why": "beyond the walk area"
+  },
+  {
+   "at": [
+    -20,
+    20
+   ],
+   "why": "inside a school building"
+  },
+  {
+   "at": [
+    45,
+    60
+   ],
+   "why": "the slope below the campus"
+  }
+ ]
+}

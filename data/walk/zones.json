@@ -1,0 +1,189 @@
+{
+ "note": "Where you can walk, in site metres (X = E - 834315, Y = N - 815195). Hand-traced on the LandsD orthophoto. The park's edge and the Kennedy Road entrance are estimates. Polygons are [X, Y] corners; a path is a polyline walked with the given half-width. 'bridges' lift the tram clearance where a road crosses over the line. A path may give 'max_slope' (degrees) where it has steps the 1 m terrain smooths into a steep bank.",
+ "areas": [
+  {
+   "name": "campus",
+   "poly": [
+    [
+     -48,
+     -28
+    ],
+    [
+     70,
+     -28
+    ],
+    [
+     70,
+     38
+    ],
+    [
+     -10,
+     40
+    ],
+    [
+     -30,
+     42
+    ],
+    [
+     -48,
+     30
+    ]
+   ]
+  },
+  {
+   "name": "park",
+   "poly": [
+    [
+     160,
+     92
+    ],
+    [
+     240,
+     86
+    ],
+    [
+     320,
+     84
+    ],
+    [
+     460,
+     92
+    ],
+    [
+     460,
+     290
+    ],
+    [
+     290,
+     290
+    ],
+    [
+     268,
+     235
+    ],
+    [
+     245,
+     175
+    ],
+    [
+     160,
+     172
+    ]
+   ]
+  }
+ ],
+ "paths": [
+  {
+   "name": "Tramway Path, beside the tram on its east side, from the back gate down to Kennedy Road (traced about 7 m off the track; the 1 m terrain reads its steps as a bank)",
+   "half_width": 2.5,
+   "max_slope": 60,
+   "line": [
+    [
+     -41,
+     20
+    ],
+    [
+     -35,
+     28
+    ],
+    [
+     -29,
+     37
+    ],
+    [
+     -24,
+     45
+    ],
+    [
+     -19,
+     52
+    ],
+    [
+     -14,
+     60
+    ],
+    [
+     -9,
+     68
+    ],
+    [
+     -4,
+     76
+    ],
+    [
+     -1,
+     82
+    ],
+    [
+     -2,
+     87
+    ]
+   ]
+  },
+  {
+   "name": "Kennedy Road, east from the tram station to the park",
+   "half_width": 5,
+   "line": [
+    [
+     -10,
+     87
+    ],
+    [
+     0,
+     86
+    ],
+    [
+     20,
+     80
+    ],
+    [
+     60,
+     78
+    ],
+    [
+     100,
+     82
+    ],
+    [
+     150,
+     86
+    ],
+    [
+     200,
+     84
+    ],
+    [
+     250,
+     82
+    ],
+    [
+     300,
+     80
+    ]
+   ]
+  }
+ ],
+ "bridges": [
+  {
+   "name": "Kennedy Road over the tram at the station (estimate)",
+   "poly": [
+    [
+     -24,
+     76
+    ],
+    [
+     6,
+     76
+    ],
+    [
+     6,
+     100
+    ],
+    [
+     -24,
+     100
+    ]
+   ]
+  }
+ ]
+}

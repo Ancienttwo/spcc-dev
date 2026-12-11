@@ -1,0 +1,102 @@
+{
+ "note": "made by tools/scene/walk_grid.py; site metres, rows from y1 down, least significant bit first",
+ "x0": -55.0,
+ "y1": 297.0,
+ "step": 0.5,
+ "cols": 1045,
+ "rows": 665,
+ "start": "back_gate",
+ "spots": [
+  {
+   "id": "back_gate",
+   "zh": "後門",
+   "en": "Back gate",
+   "at": [
+    -41,
+    18
+   ],
+   "face": [
+    0,
+    1
+   ]
+  },
+  {
+   "id": "front_gate",
+   "zh": "正門",
+   "en": "Front gate",
+   "at": [
+    18,
+    -12
+   ],
+   "face": [
+    0,
+    1
+   ]
+  },
+  {
+   "id": "courtyard",
+   "zh": "庭院",
+   "en": "Courtyard",
+   "at": [
+    -10,
+    2
+   ],
+   "face": [
+    1,
+    0
+   ]
+  },
+  {
+   "id": "tram_side",
+   "zh": "纜車旁",
+   "en": "By the tram",
+   "at": [
+    -15,
+    58
+   ],
+   "face": [
+    -1,
+    0.4
+   ]
+  },
+  {
+   "id": "road",
+   "zh": "山下大路",
+   "en": "The road below",
+   "at": [
+    60,
+    78
+   ],
+   "face": [
+    1,
+    0
+   ]
+  },
+  {
+   "id": "aviary",
+   "zh": "鳥園旁",
+   "en": "By the aviary",
+   "at": [
+    228,
+    118
+   ],
+   "face": [
+    1,
+    0
+   ]
+  },
+  {
+   "id": "park_top",
+   "zh": "公園高處",
+   "en": "Top of the park",
+   "at": [
+    330,
+    262
+   ],
+   "face": [
+    0,
+    -1
+   ]
+  }
+ ]
+}

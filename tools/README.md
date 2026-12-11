@@ -27,6 +27,7 @@ and must credit the Government of the HKSAR, Lands Department (the site does, on
 python3 -I tools/landsd/unpack.py data/raw data/build/sheets
 python3 -I tools/scene/terrain_ext.py data/build/kit data/build/sheets/*
 python3 -I tools/scene/build_kit.py data/build/scene data/build/kit data/build/sheets/*
+python3 -I tools/scene/walk_grid.py data/build/scene data/walk
 bun tools/pack/index.ts data/build/scene public/scene
 ```
 
@@ -35,9 +36,20 @@ bun tools/pack/index.ts data/build/scene public/scene
 | `landsd/unpack.py`     | checks each zip's SHA-256, unpacks to `data/build/sheets/<sheet>/`                                    | seconds         |
 | `scene/terrain_ext.py` | 1 m height grid, ground classes (trees, paving, water, building plans), orthophoto                    | ~30 s           |
 | `scene/build_kit.py`   | raw glbs (school with its facades, city split into near and far rings, roads, tram), trees, tram line | ~7 s            |
+| `scene/walk_grid.py`   | the walk grid in `data/walk/` (kept in git), from `zones.json` and `spots.json`                       | ~3 s            |
 | `pack/index.ts`        | the served files in `public/scene/`, `manifest.json`, and the budget check                            | ~5 s            |
 
-`terrain_ext.py` and `build_kit.py` give the same bytes on every run.
+`terrain_ext.py`, `build_kit.py` and `walk_grid.py` give the same bytes on every run.
+
+## The walk
+
+`data/walk/zones.json` says where a student may walk: the campus, Hong Kong Park, and the way between them
+(Tramway Path on the east side of the tram, then Kennedy Road), hand-traced on the orthophoto. `walk_grid.py`
+turns it into a 0.5 m grid: a cell is open when it is in a zone, not too steep (35°, or 60° on a path with steps
+the 1 m terrain smooths into a bank), not under a building or in water, not on the tram track and not on a tree
+trunk, and joined to a teleport spot. `data/walk/spots.json` holds the teleport spots and the walk checks the tests
+run: points that must be reachable from a named spot, and points that must stay blocked. Until the interiors come
+(PR 6), the courtyard and the front of the school are separate pieces, reached by teleport.
 
 ## Download budget
 

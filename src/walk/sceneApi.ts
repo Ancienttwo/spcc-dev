@@ -1,0 +1,32 @@
+// What the Painted Valley scene (vendor/painted-valley/scene/main_spcc.js) offers the walk page on window.__tsf.
+// Three's frame: x = site X, y = scene height (mPD - 62), z = 140 - site Y.
+
+export type StudentKind = "boy" | "girl";
+
+export type SceneStudent = {
+  place(x: number, y: number, z: number, heading: number): void;
+  pose(phase: number, amount: number): void;
+  hide(): void;
+};
+
+export type SceneApi = {
+  ready: boolean;
+  heightAt(x: number, z: number): number;
+  setEye(eye: [number, number, number], at: [number, number, number], fov?: number): void;
+  makeStudent(kind: StudentKind): SceneStudent;
+  tick(dt: number): void;
+};
+
+declare global {
+  interface Window {
+    __tsf?: SceneApi;
+  }
+}
+
+export const toThreeZ = (Y: number) => 140 - Y;
+
+export function sceneApi(): SceneApi {
+  const api = window.__tsf;
+  if (!api?.ready) throw new Error("the scene is not ready");
+  return api;
+}
