@@ -23,6 +23,18 @@ describe("Given the packed scene files", () => {
     expect(r.problems).toEqual(["far buildings: 4.60 MB, over 4.00 MB"]);
   });
 
+  it("When the walk grid is served, Then it counts toward the school, tram and walk grid group", () => {
+    const r = checkBudget([
+      ...served,
+      { path: "walk.json", bytes: 1200 },
+      { path: "walk.bits.gz", bytes: 7300 },
+    ]);
+    expect(r.problems).toEqual([]);
+    expect(r.groups.find((g) => g.name === "school, tram, walk grid")?.bytes).toBe(
+      0.04 * MB + 1 * MB + 8500,
+    );
+  });
+
   it("When a file has no group, Then it is reported rather than shipped unchecked", () => {
     const r = checkBudget([...served, { path: "height.f32", bytes: 10 * MB }]);
     expect(r.problems).toContain("height.f32 has no place in the budget");

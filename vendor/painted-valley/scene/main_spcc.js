@@ -1,7 +1,7 @@
 // 圣保罗男女中学 preview (copy of main_tsf.js: LandsD massing, our tram, trees from the orthophoto). 天师府 in the Painted Valley renderer: a prototype to judge the look (PV方案调研, 2026-11-17).
 // Our terrain v2.3 and river, our 36 building glbs lit by a two-tone cel material with PV's inked outline, PV's
-// grass, sky, clouds, far hills and code-grown trees standing where zhiwu_v1 put ours. No walking: a test page
-// sets the camera through window.__tsf.
+// grass, sky, clouds, far hills and code-grown trees standing where zhiwu_v1 put ours. spcc-dev: the walk page
+// (src/walk) drives the camera and a student through window.__tsf; a test page can still set views by hand.
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
@@ -746,6 +746,100 @@ function setView(eye, target, lens) {
   const hf = 2 * Math.atan(18 / lens);
   view.fov = THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(hf / 2) / aspect));
 }
+/** spcc-dev: camera straight from three coordinates (the walk page's follow camera) */
+function setEye(eye, at, fov) {
+  view.eye.set(eye[0], eye[1], eye[2]);
+  view.at.set(at[0], at[1], at[2]);
+  if (fov) view.fov = fov;
+}
+// spcc-dev PR 5: a stand-in student built from simple shapes, until the Tripo students arrive. 1.62 m tall,
+// facing +z in its own frame; place() turns it to a heading (0 = north, clockwise) and pose() swings arms and legs.
+const STUDENT_PAINT = {
+  boy: { shirt: [0.92, 0.92, 0.89], lower: [0.1, 0.11, 0.17], dress: false }, // white shirt, dark navy trousers
+  girl: { shirt: [0.12, 0.22, 0.62], lower: [0.12, 0.22, 0.62], dress: true }, // cobalt-blue cheongsam
+};
+const SKIN = [0.87, 0.71, 0.6];
+// a different ink number for each paint, so an outline is drawn where shirt meets skin or trousers
+Object.assign(INK, { m_student_shirt: 0.228, m_student_lower: 0.254, m_student_skin: 0.28, m_student_black: 0.306, m_student_sock: 0.332 });
+const studentPaint = (name, rgb) => celFor({ name, color: new THREE.Color(...rgb) }, 0);
+function limb(radius, length, mat) {
+  const g = new THREE.CylinderGeometry(radius, radius * 0.9, length, 10);
+  g.translate(0, -length / 2, 0); // hangs from its top, so it swings at the hip or shoulder
+  return new THREE.Mesh(g, mat);
+}
+function makeStudent(kind) {
+  const p = STUDENT_PAINT[kind];
+  const shirt = studentPaint('m_student_shirt', p.shirt);
+  const lower = studentPaint('m_student_lower', p.lower);
+  const skin = studentPaint('m_student_skin', SKIN);
+  const black = studentPaint('m_student_black', [0.08, 0.08, 0.09]);
+  const sock = studentPaint('m_student_sock', [0.95, 0.95, 0.93]);
+  const body = new THREE.Group();
+  const legs = [-0.09, 0.09].map((x) => {
+    const hip = new THREE.Group();
+    hip.position.set(x, 0.84, 0);
+    hip.add(limb(0.072, 0.78, p.dress ? skin : lower));
+    if (p.dress) {
+      const s = limb(0.062, 0.2, sock);
+      s.position.y = -0.58;
+      hip.add(s);
+    }
+    const shoe = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.07, 0.24), black);
+    shoe.position.set(0, -0.8, 0.04);
+    hip.add(shoe);
+    body.add(hip);
+    return hip;
+  });
+  const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.17, 0.56, 12), shirt);
+  torso.position.y = 1.1;
+  body.add(torso);
+  if (p.dress) {
+    // a cheongsam is straight and ends just below the knee
+    const skirt = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.2, 0.48, 14), shirt);
+    skirt.position.y = 0.62;
+    body.add(skirt);
+  } else {
+    const hips = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.17, 0.14, 12), lower);
+    hips.position.y = 0.82;
+    body.add(hips);
+  }
+  const arms = [-0.21, 0.21].map((x) => {
+    const sh = new THREE.Group();
+    sh.position.set(x, 1.34, 0);
+    sh.add(limb(0.055, 0.24, shirt));
+    const fore = limb(0.045, 0.42, skin);
+    fore.position.y = -0.24;
+    sh.add(fore);
+    body.add(sh);
+    return sh;
+  });
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.11, 16, 12), skin);
+  head.position.y = 1.5;
+  const hair = new THREE.Mesh(new THREE.SphereGeometry(0.118, 16, 10, 0, Math.PI * 2, 0, Math.PI * (p.dress ? 0.72 : 0.55)), black);
+  hair.position.set(0, 1.51, -0.01);
+  body.add(head, hair, new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.05, 0.08, 8), skin).translateY(1.4));
+  body.traverse((o) => (o.frustumCulled = false));
+  body.visible = false;
+  scene.add(body);
+  return {
+    place(x, y, z, heading) {
+      body.position.set(x, y, z);
+      body.rotation.y = Math.PI - heading;
+      body.visible = true;
+    },
+    pose(phase, amount) {
+      const a = Math.sin(phase) * 0.55 * amount;
+      legs[0].rotation.x = a;
+      legs[1].rotation.x = -a;
+      arms[0].rotation.x = -a * 0.8;
+      arms[1].rotation.x = a * 0.8;
+      body.position.y += Math.abs(Math.cos(phase)) * 0.03 * amount;
+    },
+    hide() {
+      body.visible = false;
+    },
+  };
+}
 for (let i = 0; i < 8; i++) tick(1 / 30);
 $('loading').style.display = 'none';
-window.__tsf = { relight: (h) => { sky.setHour(h); cast(sky.sunDir); sunShadow(sky.sunDir); }, ready: true, timings, renderer, scene, camera, field, frame, sky, setView, tick, info: () => renderer.info };
+window.__tsf = { relight: (h) => { sky.setHour(h); cast(sky.sunDir); sunShadow(sky.sunDir); }, ready: true, timings, renderer, scene, camera, field, frame, sky, setView, setEye, heightAt, makeStudent, tick, info: () => renderer.info };

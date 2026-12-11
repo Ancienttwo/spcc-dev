@@ -1,8 +1,10 @@
 // Turns the raw scene from tools/scene/build_kit.py into the files the walk page serves, then checks
 // them against the download budget. Exits 1 if anything is over.
+// The walk grid (data/walk) is served as walk.json and walk.bits.gz.
 // Usage: bun tools/pack/index.ts <raw scene dir> <served dir, normally public/scene>
 import { copyFile, mkdir, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { join, relative } from "node:path";
+import { fileURLToPath } from "node:url";
 import { gzipSync } from "node:zlib";
 import { encodeHeight, HEIGHT_OFFSET, HEIGHT_STEP } from "../../src/scene/terrainPack.ts";
 import { checkBudget, formatReport, type SizedFile } from "./budget.ts";
@@ -43,6 +45,14 @@ async function copyJson(raw: string, out: string) {
     if (name.endsWith(".json")) await copyFile(join(raw, name), join(out, name));
 }
 
+// The walk grid is small and kept in git (tools/scene/walk_grid.py writes it), so it comes from the repo, not the raw scene.
+const WALK = fileURLToPath(new URL("../../data/walk/", import.meta.url));
+
+async function copyWalk(out: string) {
+  await copyFile(join(WALK, "grid.json"), join(out, "walk.json"));
+  await copyFile(join(WALK, "grid.bits.gz"), join(out, "walk.bits.gz"));
+}
+
 async function listFiles(dir: string, root = dir): Promise<SizedFile[]> {
   const found: SizedFile[] = [];
   for (const entry of await readdir(dir, { withFileTypes: true })) {
@@ -58,6 +68,7 @@ if (!raw || !out) throw new Error("usage: bun tools/pack/index.ts <raw scene dir
 await rm(out, { recursive: true, force: true });
 await mkdir(out, { recursive: true });
 await Promise.all([packTerrain(raw, out), packGlbs(raw, out), copyJson(raw, out)]);
+await copyWalk(out);
 const files = (await listFiles(out)).filter((f) => f.path !== "manifest.json");
 const report = checkBudget(files);
 await writeFile(join(out, "manifest.json"), `${JSON.stringify({ files, ...report }, null, 1)}\n`);

@@ -18,7 +18,7 @@ export const GROUPS: readonly Group[] = [
   {
     name: "school, tram, walk grid",
     limit: 3 * MB,
-    match: /^(glb\/spcc_(school|tram)\.glb|[a-z_]+\.json)$/,
+    match: /^(glb\/spcc_(school|tram)\.glb|[a-z_]+\.json|walk\.bits\.gz)$/,
     firstWalk: true,
   },
   {

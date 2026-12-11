@@ -50,7 +50,7 @@ export function decodeHeight(bytes: Uint8Array, format: TerrainFormat): Float32A
 
 // Some static hosts add Content-Encoding: gzip for .gz files, and the browser then hands over the
 // bytes already unpacked; only gzip data (magic 1f 8b) is unpacked here.
-async function gunzip(response: Response): Promise<Uint8Array> {
+export async function gunzip(response: Response): Promise<Uint8Array> {
   if (!response.ok) throw new Error(`could not load ${response.url}: ${response.status}`);
   const bytes = new Uint8Array(await response.arrayBuffer());
   if (bytes[0] !== 0x1f || bytes[1] !== 0x8b) return bytes;
