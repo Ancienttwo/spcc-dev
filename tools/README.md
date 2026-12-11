@@ -34,7 +34,7 @@ bun tools/pack/index.ts data/build/scene public/scene
 | ---------------------- | ----------------------------------------------------------------------------------------------------- | --------------- |
 | `landsd/unpack.py`     | checks each zip's SHA-256, unpacks to `data/build/sheets/<sheet>/`                                    | seconds         |
 | `scene/terrain_ext.py` | 1 m height grid, ground classes (trees, paving, water, building plans), orthophoto                    | ~30 s           |
-| `scene/build_kit.py`   | raw glbs (school with its facades, city split into near and far rings, roads, tram), trees, tram line | ~5 s            |
+| `scene/build_kit.py`   | raw glbs (school with its facades, city split into near and far rings, roads, tram), trees, tram line | ~7 s            |
 | `pack/index.ts`        | the served files in `public/scene/`, `manifest.json`, and the budget check                            | ~5 s            |
 
 `terrain_ext.py` and `build_kit.py` give the same bytes on every run.
@@ -58,3 +58,16 @@ How it gets there: glbs drop their flat normals (the building shader works them 
 are welded, quantized and meshopt-compressed; the far ring is also simplified to about half its
 triangles, with no vertex moved more than about 1 m. Terrain is stored as 16-bit heights
 (2 cm steps) as differences along each row, then gzipped; the format is in `src/scene/terrainPack.ts`.
+
+## The school before 2008
+
+The walk shows the school as it stood before the 2008–13 rebuild, because many students never saw it.
+`scene/pre2008.py` holds what changes from today's LandsD model, with its sources:
+
+- The 1927 main block is the one fronting MacDonnell Road (red brick, flat roof since 1985). Its floors are
+  set so 3/F meets the road, as the Heritage Impact Assessment (AMO, 2011) describes.
+- The MacDonnell Road portico goes back into the recess the model keeps: granite step, two pairs of columns,
+  entablature, a solid balcony front with a stone urn at each end (HIA text; photos c.1950 and 2001 on gwulo.com).
+  The school's name on the entablature is left off.
+- The 1971 East Wing stood where the 2011 building is. Until the HIA drawings are read, the 2011 building's plan
+  is kept and cut down to seven storeys (91 mPD). This part is provisional.
