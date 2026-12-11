@@ -9,6 +9,7 @@ import numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import gltfio
 import facade
+import pre2008
 OUT, KIT, SHEETS = sys.argv[1], sys.argv[2], sys.argv[3:]
 EC, NC, H0 = 834315.0, 815195.0, 62.0
 NEAR_R = 450.0  # metres from the school; covers the campus, the tram and 香港公园
@@ -62,7 +63,8 @@ SCHOOL = 'B343351519501063C0'
 WALLS = [(0.88, 0.87, 0.84), (0.84, 0.83, 0.79), (0.80, 0.80, 0.78)]
 acc = {'%s_%s' % (k, r): ([], []) for k in ('wall0', 'wall1', 'wall2', 'roof') for r in ('near', 'far')}
 acc['infra'] = ([], [])
-school_prims = None
+school_prims = []
+flat_normals = lambda T: np.repeat(np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0]) / (np.linalg.norm(np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0]), axis=1, keepdims=True) + 1e-12), 3, 0)
 for m in inv:
     if m['cat'] == 'TERRAIN(TB)': continue
     f = m['file']
@@ -70,16 +72,31 @@ for m in inv:
         g, n = tris_of(W, I)
         up = n[:, 1] > 0.3
         if m['id'] == SCHOOL:
-            cE = W[I][:, :, 0].mean(1); cN = W[I][:, :, 1].mean(1)
-            old = (cE < 834321) & (cN > 815186)  # 1927 C-shaped main building (pitched roofs round the courtyard)
-            school_prims = split(g, n, [
-                ('m_wall_red', (0.56, 0.25, 0.18), old & ~up), ('m_tile_grey', (0.34, 0.35, 0.38), old & up),
+            gone = pre2008.later_additions(W[I])  # the lift tower and the saw-tooth glass roof, added after 2008
+            patch = pre2008.patches(g[gone])
+            keep = ~pre2008.crest(W[I]) & ~gone; I = I[keep]; g, n = g[keep], n[keep]; up = up[keep]
+            pn = np.cross(patch[:, 1] - patch[:, 0], patch[:, 2] - patch[:, 0]); pn /= np.linalg.norm(pn, axis=1, keepdims=True) + 1e-12
+            g, n, up = np.concatenate([g, patch]), np.concatenate([n, pn]), np.concatenate([up, pn[:, 1] > 0.3])
+            pW = np.stack([patch[..., 0] + pre2008.EC, -patch[..., 2] + pre2008.NC, patch[..., 1] + pre2008.H0], -1)
+            cE = np.r_[W[I][:, :, 0].mean(1), pW[..., 0].mean(1)]; cN = np.r_[W[I][:, :, 1].mean(1), pW[..., 1].mean(1)]
+            old = pre2008.main_block(cE, cN)  # the 1927 block on MacDonnell Road; flat roof since 1985 (HIA)
+            school_prims += split(g, n, [
+                ('m_wall_red', (0.56, 0.25, 0.18), old & ~up), ('m_roof_flat', (0.55, 0.55, 0.53), old & up),
                 ('m_plaster_white', (0.90, 0.86, 0.76), ~old & ~up), ('m_stone', (0.70, 0.70, 0.68), ~old & up)])
-            fac = facade.build(g, n, old)
+            fac = facade.build(g, n, old, (pre2008.OLD_BASE, pre2008.OLD_STOREY), pre2008.portico_zone)
+            for key, tris in pre2008.portico().items():
+                fac[key] = (np.concatenate([fac[key][0], tris.reshape(-1, 3)]), np.concatenate([fac[key][1], flat_normals(tris)]))
             for key, name, rgb in (('stone', 'm_granite', (0.76, 0.74, 0.69)), ('glass', 'm_glass_dark', (0.15, 0.19, 0.23)),
                                    ('glass_new', 'm_glass_blue', (0.30, 0.40, 0.46)), ('band_white', 'm_concrete_white', (0.88, 0.87, 0.83))):
                 if key in fac: school_prims.append((name, rgb, *fac[key]))
             print('facade', {k: len(v[0]) // 3 for k, v in fac.items()})
+            continue
+        if m['id'] == pre2008.EAST_WING_SITE:  # the 2011 building gives way to the 1971 T-shaped East Wing (estimate)
+            ew = pre2008.east_wing(); en = np.cross(ew[:, 1] - ew[:, 0], ew[:, 2] - ew[:, 0]); en /= np.linalg.norm(en, axis=1, keepdims=True) + 1e-12
+            eup = en[:, 1] > 0.3  # walls pale grey-green as in the HIA entrance photo (p.32)
+            school_prims += split(ew, en, [('m_plaster_green', (0.76, 0.79, 0.72), ~eup), ('m_stone', (0.66, 0.66, 0.64), eup)])
+            efac = facade.build(ew, en, np.zeros(len(ew), bool), new_floors=pre2008.EAST_WING_FLOORS)
+            if 'glass_new' in efac: school_prims.append(('m_glass_blue', (0.30, 0.40, 0.46), *efac['glass_new']))
             continue
         if m['cat'].startswith('INFRA'):
             acc['infra'][0].append(g.reshape(-1, 3)); acc['infra'][1].append(np.repeat(n, 3, 0)); continue

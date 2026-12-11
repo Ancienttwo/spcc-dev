@@ -66,8 +66,11 @@ def _runs(row, cs, r, minlen):
         if (k - i) * r > minlen: yield cs[i] - r / 2, cs[k - 1] + r / 2
         i = k
 
-def build(g, n, old):
-    """g: (m,3,3) school triangles, n: normals, old: mask of 1927 triangles. Returns {material: (P, N)}"""
+def build(g, n, old, old_floors=(BASE, STOREY), keep_clear=None, new_floors=(BASE, STOREY)):
+    """g: (m,3,3) school triangles, n: normals, old: mask of 1927 triangles. old_floors: (base, storey) of the 1927
+    block, new_floors: the same for the later walls. keep_clear(x, z, y): True where no window or canopy may go (the
+    portico). Returns {material: (P, N)}"""
+    clear = keep_clear or (lambda x, z, y: False)
     inside = _top_raster(g)
     wall = (np.abs(n[:, 1]) < 0.2) & (np.linalg.norm(np.cross(g[:, 1] - g[:, 0], g[:, 2] - g[:, 0]), axis=1) > 0.2)
     groups = {}
@@ -100,8 +103,10 @@ def build(g, n, old):
         if inside(px[0], px[1]) > ym: nh, t, d = -nh, -t, -d; S = -S; smin, smax = -smax, -smin; M = M[:, ::-1]; cs = -cs[::-1]
         cov = lambda s0, s1, y0, y1: M[max(0, int((y0 - ymin) / r)):int(np.ceil((y1 - ymin) / r)), max(0, int((s0 - smin) / r)):int(np.ceil((s1 - smin) / r))].all() and s0 >= smin and s1 <= smax and y0 >= ymin and y1 <= ymax
         W = smax - smin
-        f0 = int(np.ceil((ymin - BASE) / STOREY - 1e-6)); f1 = int((ymax - BASE) / STOREY)
-        levels = [BASE + f * STOREY for f in range(f0, f1 + 1)]
+        base, storey = old_floors if is_old else new_floors
+        f0 = int(np.ceil((ymin - base) / storey - 1e-6)); f1 = int((ymax - base) / storey)
+        levels = [base + f * storey for f in range(f0, f1 + 1)]
+        at = lambda s, y: (*(s * t + d * nh), y)
         if is_old:
             bay, ww, wh, sill = 3.6, 1.05, 1.85, 0.95
         else:
@@ -113,7 +118,7 @@ def build(g, n, old):
                 y0 = fl + sill
                 for b in range(nb):
                     sc_ = s_start + b * bay
-                    if not cov(sc_ - ww / 2 - 0.3, sc_ + ww / 2 + 0.3, y0 - 0.3, y0 + wh + 0.3): continue
+                    if not cov(sc_ - ww / 2 - 0.3, sc_ + ww / 2 + 0.3, y0 - 0.3, y0 + wh + 0.3) or clear(*at(sc_, y0 + wh / 2)): continue
                     if is_old:
                         _quad(out['stone'], t, nh, d, sc_ - ww / 2 - 0.18, sc_ + ww / 2 + 0.18, y0 + wh, y0 + wh + 0.32, 0.06)  # lintel
                         _quad(out['stone'], t, nh, d, sc_ - ww / 2 - 0.12, sc_ + ww / 2 + 0.12, y0 - 0.14, y0, 0.08)  # sill
@@ -130,7 +135,9 @@ def build(g, n, old):
             canopy = [fl for fl in levels if fl > ymin + 3.0][:1]
             for fl in canopy:
                 if fl + 0.3 > ymax - 1.0: continue
-                for a, b in _runs(row_at(fl - 0.45, fl + 0.1), cs, r, 4.0): _box(out['band_white'], t, nh, d, a, b, fl - 0.45, fl + 0.1, 1.5)
+                for a, b in _runs(row_at(fl - 0.45, fl + 0.1), cs, r, 4.0):
+                    if any(clear(*at(sv, fl)) for sv in np.linspace(a, b, 9)): continue
+                    _box(out['band_white'], t, nh, d, a, b, fl - 0.45, fl + 0.1, 1.5)
             if ymax - ymin > 4:
                 for a, b in _runs(row_at(ymax - 0.6, ymax - 0.01), cs, r, 1.5): _box(out['band_white'], t, nh, d, a - 0.3, b + 0.3, ymax - 0.6, ymax + 0.05, 0.7)
     res = {}
