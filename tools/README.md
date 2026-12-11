@@ -69,5 +69,10 @@ The walk shows the school as it stood before the 2008–13 rebuild, because many
 - The MacDonnell Road portico goes back into the recess the model keeps: granite step, two pairs of columns,
   entablature, a solid balcony front with a stone urn at each end (HIA text; photos c.1950 and 2001 on gwulo.com).
   The school's name on the entablature is left off.
-- The 1971 East Wing stood where the 2011 building is. Until the HIA drawings are read, the 2011 building's plan
-  is kept and cut down to seven storeys (91 mPD). This part is provisional.
+- The 1971 East Wing stood where the 2011 building is. The HIA (draft, 2011-02-14) has no plan or elevation of
+  it, only "T-shaped building of 7-storey high", an entrance photo and an aerial taken after 1971. **Its shape is
+  an estimate** from that aerial and photo: the T's head runs along Calder Path, its stem reaches west to the main
+  block, both about 13 m deep, flat roof at 91 mPD, pale grey-green walls. The 2011 building's mesh is dropped.
+- Two later additions come off the main block: the lift tower beside the 3/F flat roof (marked "NEW LIFT TOWER"
+  on the HIA's 3/F plan, p.67) and the saw-tooth glass roof on the east side of the main roof. Both are picked
+  out of the LandsD mesh by position, so both are judgement calls.

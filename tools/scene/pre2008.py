@@ -1,15 +1,33 @@
-# The school as it stood before the 2008-13 rebuild (PR 4). Sources: AMO Heritage Impact Assessment v2 (2011-02-15),
-# text only so far; gwulo.com photos 43143 (c.1950 entrance), 45678 (2001, MacDonnell Road) and 38533 (aerial, after 1971).
+# The school as it stood before the 2008-13 rebuild (PR 4). Sources: AMO Heritage Impact Assessment (draft 2011-02-14,
+# read page by page: text, photos p.32-33 and the Phase 2 floor plans p.63-71); gwulo.com photos 43143 (c.1950
+# entrance), 45678 (2001, MacDonnell Road) and 38533 (aerial, after 1971).
 # - The 1927 main block is the one on MacDonnell Road (its south front, road at ~82.9 mPD, entrance at 3/F); the LandsD
 #   model keeps the portico recess, so the portico goes back into it.
-# - The 1971 T-shaped 7-storey East Wing stood where the 2011 building is (LandsD B343611520901063C0). Until the HIA
-#   drawings are read, the 2011 building's own plan is kept and cut down to 7 storeys (provisional).
+# - The 1971 T-shaped 7-storey East Wing (former 2 Calder Path, demolished 2008) stood where the 2011 building is (LandsD
+#   B343611520901063C0). The HIA has no plan or elevation of it, only the words "T-shaped building of 7-storey high", an
+#   entrance photo and the aerial. ESTIMATE: the T's head runs along Calder Path, its stem reaches west to the main block,
+#   both about 13 m deep, flat roof about level with the main block's; the 2011 building's mesh is dropped.
+# - Later additions taken off the main block: the lift tower beside the 3/F flat roof (HIA p.67, "NEW LIFT TOWER") and
+#   the saw-tooth glass roof on the east side of the main roof, both read off the LandsD mesh, and so both judgement calls.
 # Works in glb space: x = E - 834315, y = mPD - 62, z = -(N - 815195).
 import numpy as np
 
 EC, NC, H0 = 834315.0, 815195.0, 62.0
 EAST_WING_SITE = 'B343611520901063C0'
-EAST_WING_TOP = 91.0 - H0  # 7 storeys over Calder Path, about the main block's roof (provisional)
+EAST_WING_TOP = 91.0 - H0  # 7 storeys over Calder Path, about the main block's roof (estimate)
+# T plan (E, N), counter-clockwise: stem from the main block east to Calder Path, head along Calder Path (estimate)
+EAST_WING = [(834345.5, 815202.0), (834367.0, 815202.0), (834367.0, 815193.0), (834380.0, 815193.0),
+             (834380.0, 815226.0), (834367.0, 815226.0), (834367.0, 815215.0), (834345.5, 815215.0)]
+EAST_WING_ROOF = [((834345.5, 815202.0), (834367.0, 815215.0)), ((834367.0, 815193.0), (834380.0, 815226.0))]
+EAST_WING_BASE = 60.5 - H0  # below the lowest ground under the plan (61.2 mPD at the north end), so no wall floats
+EAST_WING_FLOORS = (EAST_WING_TOP - 0.9 - 7 * 3.1, 3.1)  # (lowest of the 7 floors, storey), roof 0.9 m above the top
+# lift tower (HIA p.67): the small box that rises from the 82.2 mPD ledge to the roof beside the 3/F flat roof
+LIFT = ((834339.2, 834343.2), (815198.9, 815201.0), 83.0)  # E range, N range, any part above this mPD
+LIFT_PLAN = [(834339.3, 815199.1), (834343.0, 815200.1), (834342.3, 815200.9), (834339.5, 815200.1)]
+LIFT_PLUG = (79.2 - H0, 82.2 - H0)  # the hole it leaves, closed from the flat roof up to the ledge
+# saw-tooth glass roof: ridges standing on the 92.3 mPD gutter and above the 93.7 mPD main roof
+SKYLIGHT = ((834332.8, 834341.4), (815207.4, 815219.4), 92.25, 93.75)  # E, N, lowest point, highest point above
+MAIN_ROOF = 93.7 - H0
 # 1927 block floors: 3/F at the road (82.9 mPD), 3.9 m storeys, so G/F lands at Tramway Path (~71 mPD)
 OLD_STOREY, OLD_BASE = 3.9, 82.9 - H0 - 5 * 3.9
 # plan of the 1927 block (E, N), from the LandsD walls: west face, north face, east face, MacDonnell Road front
@@ -147,7 +165,46 @@ def _cap(g, top, r=0.5):
     return out
 
 
-def east_wing(g):
-    """the 2011 building cut down to the 1971 East Wing's 7 storeys: walls clipped, a flat roof where it was taller"""
-    kept = [t for tri in g if tri[:, 1].min() < EAST_WING_TOP for t in (_clip_below(tri, EAST_WING_TOP) if tri[:, 1].max() > EAST_WING_TOP else [tri])]
-    return np.concatenate([np.array(kept), np.array(_cap(g, EAST_WING_TOP))])
+def _g(E, N, y):
+    return np.array([E - EC, y, -(N - NC)])
+
+
+def _prism(out, plan, y0, y1, roof):
+    """walls round a counter-clockwise (E, N) plan from y0 to y1, and roof rectangles ((E0, N0), (E1, N1)) at y1"""
+    for (ea, na), (eb, nb) in zip(plan, plan[1:] + plan[:1]):
+        _faces(out, [((_g(ea, na, y0), _g(eb, nb, y0), _g(eb, nb, y1), _g(ea, na, y1)), np.array([nb - na, 0, eb - ea]))])
+    for (e0, n0), (e1, n1) in roof:
+        _faces(out, [((_g(e0, n0, y1), _g(e1, n0, y1), _g(e1, n1, y1), _g(e0, n1, y1)), np.array([0, 1.0, 0]))])
+
+
+def east_wing():
+    """the 1971 T-shaped East Wing, estimated (see the header): a flat-roofed prism on the T plan"""
+    out = []
+    _prism(out, EAST_WING, EAST_WING_BASE, EAST_WING_TOP, EAST_WING_ROOF)
+    return np.array(out)
+
+
+def later_additions(v):
+    """mask over world triangles (m, 3, 3 as E, N, mPD) of the lift tower and the saw-tooth glass roof"""
+    c, lo, hi = v.mean(1), v[..., 2].min(1), v[..., 2].max(1)
+    (e0, e1), (n0, n1), above = LIFT
+    lift = (c[:, 0] > e0) & (c[:, 0] < e1) & (c[:, 1] > n0) & (c[:, 1] < n1) & (hi > above)
+    (e0, e1), (n0, n1), low, high = SKYLIGHT
+    sky = (c[:, 0] > e0) & (c[:, 0] < e1) & (c[:, 1] > n0) & (c[:, 1] < n1) & (lo > low) & (hi > high)
+    return lift | sky
+
+
+def patches(g_gone):
+    """what closes the holes they leave: the main roof over the glass roof, a plug where the lift tower stood"""
+    out = _cap(g_gone, MAIN_ROOF)
+    y0, y1 = LIFT_PLUG
+    plan = LIFT_PLAN[::-1] if _area(LIFT_PLAN) < 0 else LIFT_PLAN
+    walls = []
+    _prism(walls, plan, y0, y1, [])
+    a, b, c, d = [_g(E, N, y1) for E, N in plan]
+    _faces(walls, [((a, b, c, d), np.array([0, 1.0, 0]))])
+    return np.array(out + walls)
+
+
+def _area(plan):
+    return 0.5 * sum(ea * nb - eb * na for (ea, na), (eb, nb) in zip(plan, plan[1:] + plan[:1]))

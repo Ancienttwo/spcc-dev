@@ -66,9 +66,10 @@ def _runs(row, cs, r, minlen):
         if (k - i) * r > minlen: yield cs[i] - r / 2, cs[k - 1] + r / 2
         i = k
 
-def build(g, n, old, old_floors=(BASE, STOREY), keep_clear=None):
+def build(g, n, old, old_floors=(BASE, STOREY), keep_clear=None, new_floors=(BASE, STOREY)):
     """g: (m,3,3) school triangles, n: normals, old: mask of 1927 triangles. old_floors: (base, storey) of the 1927
-    block. keep_clear(x, z, y): True where no window or canopy may go (the portico). Returns {material: (P, N)}"""
+    block, new_floors: the same for the later walls. keep_clear(x, z, y): True where no window or canopy may go (the
+    portico). Returns {material: (P, N)}"""
     clear = keep_clear or (lambda x, z, y: False)
     inside = _top_raster(g)
     wall = (np.abs(n[:, 1]) < 0.2) & (np.linalg.norm(np.cross(g[:, 1] - g[:, 0], g[:, 2] - g[:, 0]), axis=1) > 0.2)
@@ -102,7 +103,7 @@ def build(g, n, old, old_floors=(BASE, STOREY), keep_clear=None):
         if inside(px[0], px[1]) > ym: nh, t, d = -nh, -t, -d; S = -S; smin, smax = -smax, -smin; M = M[:, ::-1]; cs = -cs[::-1]
         cov = lambda s0, s1, y0, y1: M[max(0, int((y0 - ymin) / r)):int(np.ceil((y1 - ymin) / r)), max(0, int((s0 - smin) / r)):int(np.ceil((s1 - smin) / r))].all() and s0 >= smin and s1 <= smax and y0 >= ymin and y1 <= ymax
         W = smax - smin
-        base, storey = old_floors if is_old else (BASE, STOREY)
+        base, storey = old_floors if is_old else new_floors
         f0 = int(np.ceil((ymin - base) / storey - 1e-6)); f1 = int((ymax - base) / storey)
         levels = [base + f * storey for f in range(f0, f1 + 1)]
         at = lambda s, y: (*(s * t + d * nh), y)

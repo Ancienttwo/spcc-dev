@@ -72,8 +72,13 @@ for m in inv:
         g, n = tris_of(W, I)
         up = n[:, 1] > 0.3
         if m['id'] == SCHOOL:
-            keep = ~pre2008.crest(W[I]); I = I[keep]; g, n = g[keep], n[keep]; up = up[keep]
-            cE = W[I][:, :, 0].mean(1); cN = W[I][:, :, 1].mean(1)
+            gone = pre2008.later_additions(W[I])  # the lift tower and the saw-tooth glass roof, added after 2008
+            patch = pre2008.patches(g[gone])
+            keep = ~pre2008.crest(W[I]) & ~gone; I = I[keep]; g, n = g[keep], n[keep]; up = up[keep]
+            pn = np.cross(patch[:, 1] - patch[:, 0], patch[:, 2] - patch[:, 0]); pn /= np.linalg.norm(pn, axis=1, keepdims=True) + 1e-12
+            g, n, up = np.concatenate([g, patch]), np.concatenate([n, pn]), np.concatenate([up, pn[:, 1] > 0.3])
+            pW = np.stack([patch[..., 0] + pre2008.EC, -patch[..., 2] + pre2008.NC, patch[..., 1] + pre2008.H0], -1)
+            cE = np.r_[W[I][:, :, 0].mean(1), pW[..., 0].mean(1)]; cN = np.r_[W[I][:, :, 1].mean(1), pW[..., 1].mean(1)]
             old = pre2008.main_block(cE, cN)  # the 1927 block on MacDonnell Road; flat roof since 1985 (HIA)
             school_prims += split(g, n, [
                 ('m_wall_red', (0.56, 0.25, 0.18), old & ~up), ('m_roof_flat', (0.55, 0.55, 0.53), old & up),
@@ -86,11 +91,11 @@ for m in inv:
                 if key in fac: school_prims.append((name, rgb, *fac[key]))
             print('facade', {k: len(v[0]) // 3 for k, v in fac.items()})
             continue
-        if m['id'] == pre2008.EAST_WING_SITE:  # the 2011 building, cut back to the 1971 East Wing (provisional)
-            ew = pre2008.east_wing(g); en = np.cross(ew[:, 1] - ew[:, 0], ew[:, 2] - ew[:, 0]); en /= np.linalg.norm(en, axis=1, keepdims=True) + 1e-12
-            eup = en[:, 1] > 0.3
-            school_prims += split(ew, en, [('m_plaster_white', (0.86, 0.85, 0.80), ~eup), ('m_stone', (0.66, 0.66, 0.64), eup)])
-            efac = facade.build(ew, en, np.zeros(len(ew), bool))
+        if m['id'] == pre2008.EAST_WING_SITE:  # the 2011 building gives way to the 1971 T-shaped East Wing (estimate)
+            ew = pre2008.east_wing(); en = np.cross(ew[:, 1] - ew[:, 0], ew[:, 2] - ew[:, 0]); en /= np.linalg.norm(en, axis=1, keepdims=True) + 1e-12
+            eup = en[:, 1] > 0.3  # walls pale grey-green as in the HIA entrance photo (p.32)
+            school_prims += split(ew, en, [('m_plaster_green', (0.76, 0.79, 0.72), ~eup), ('m_stone', (0.66, 0.66, 0.64), eup)])
+            efac = facade.build(ew, en, np.zeros(len(ew), bool), new_floors=pre2008.EAST_WING_FLOORS)
             if 'glass_new' in efac: school_prims.append(('m_glass_blue', (0.30, 0.40, 0.46), *efac['glass_new']))
             continue
         if m['cat'].startswith('INFRA'):
