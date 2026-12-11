@@ -5,14 +5,18 @@ const read = (path: string): string => readFileSync(new URL(`../${path}`, import
 
 describe("Given the site must stay out of search engines until the school replies", () => {
   it("When a crawler reads robots.txt, Then every path is disallowed", () => {
-    expect(read("app/public/robots.txt")).toMatch(/User-agent: \*\s+Disallow: \/\s*$/);
+    expect(read("public/robots.txt")).toMatch(/User-agent: \*\s+Disallow: \/\s*$/);
   });
 
   it("When Cloudflare Pages serves any path, Then it sends a noindex header", () => {
-    expect(read("app/public/_headers")).toMatch(/^\/\*\n\s+X-Robots-Tag: noindex/);
+    expect(read("public/_headers")).toMatch(/^\/\*\n\s+X-Robots-Tag: noindex/);
   });
+});
 
-  it("When the HTML is fetched, Then it carries a robots noindex meta tag", () => {
-    expect(read("app/index.html")).toContain('<meta name="robots" content="noindex, nofollow" />');
+describe("Given the root route builds the document head", () => {
+  it("When the head is rendered, Then it carries a robots noindex meta tag", async () => {
+    const { Route } = await import("../src/routes/__root");
+    const head = await Route.options.head?.({} as never);
+    expect(head?.meta).toContainEqual({ name: "robots", content: "noindex, nofollow" });
   });
 });

@@ -16,13 +16,14 @@ its 2008 rebuild, together with the Peak Tram and Hong Kong Park, in the browser
 bun install
 bun run dev      # local server
 bun run check    # lint + typecheck + tests + build
+# static site output: dist/client (deployed to Cloudflare Pages)
 ```
 
 ## 目錄 / Layout
 
 | Path      | What                                                                                           |
 | --------- | ---------------------------------------------------------------------------------------------- |
-| `app/`    | Vite + TypeScript web app (no framework)                                                       |
+| `src/`    | TanStack Start app (React, TanStack Router + Query), prerendered to static files               |
 | `tests/`  | Vitest                                                                                         |
 | `tools/`  | Python data pipeline (Lands Department download, terrain, buildings, walk grid) — later change |
 | `vendor/` | Vendored third-party renderer code with its own licence — later change                         |

@@ -1,15 +1,16 @@
+import { tanstackStart } from "@tanstack/react-start/plugin/vite";
+import viteReact from "@vitejs/plugin-react";
 import { defineConfig } from "vitest/config";
 
 export default defineConfig({
-  root: "app",
-  publicDir: "public",
-  build: {
-    outDir: "../dist",
-    emptyOutDir: true,
-  },
+  plugins: [
+    // Fully static output for Cloudflare Pages: every route is prerendered at build time.
+    tanstackStart({ prerender: { enabled: true, crawlLinks: true } }),
+    // React's plugin must come after Start's.
+    viteReact(),
+  ],
   test: {
-    root: ".",
-    include: ["tests/**/*.test.ts"],
+    include: ["tests/**/*.test.{ts,tsx}"],
     environment: "node",
   },
 });
