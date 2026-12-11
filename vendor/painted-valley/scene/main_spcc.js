@@ -268,14 +268,15 @@ const SUN_LAYER = 1;
 const shadeTint = new THREE.Vector3(1, 1, 1);
 const litGain = { value: 1 };
 const materials = new Map();
-function celFor(src, building) {
+// spcc-dev: skinned = true paints a rigged person (figureVertex adds the bones to the same vertex step)
+function celFor(src, building, skinned = false) {
   const name = src.name || 'x';
-  const key = name + '|' + (building % 2) + '|' + (src.map ? src.map.uuid : '');
+  const key = name + '|' + (building % 2) + '|' + (src.map ? src.map.uuid : '') + (skinned ? '|skin' : '');
   if (materials.has(key)) return materials.get(key);
   const c = src.color ? src.color.clone() : new THREE.Color(0.5, 0.5, 0.5);
   const m = new THREE.ShaderMaterial({
     glslVersion: THREE.GLSL3,
-    vertexShader: buildingVertex,
+    vertexShader: skinned ? figureVertex : buildingVertex,
     fragmentShader: buildingFragment,
     uniforms: {
       ...field.uniforms,
@@ -729,6 +730,7 @@ function place() {
   camera.updateProjectionMatrix();
 }
 function tick(dt) {
+  for (const mixer of mixers) mixer.update(dt);
   place();
   field.update(dt, camera);
   frame.update(dt, camera);
@@ -752,7 +754,8 @@ function setEye(eye, at, fov) {
   view.at.set(at[0], at[1], at[2]);
   if (fov) view.fov = fov;
 }
-// spcc-dev PR 5: a stand-in student built from simple shapes, until the Tripo students arrive. 1.62 m tall,
+// spcc-dev PR 5: a stand-in student built from simple shapes. Since the people change it is used only when the packed scene
+// has no people/ files (they come from Tripo and are not in git; see tools/README). 1.62 m tall,
 // facing +z in its own frame; place() turns it to a heading (0 = north, clockwise) and pose() swings arms and legs.
 const STUDENT_PAINT = {
   boy: { shirt: [0.92, 0.92, 0.89], lower: [0.1, 0.11, 0.17], dress: false }, // white shirt, dark navy trousers
@@ -767,7 +770,7 @@ function limb(radius, length, mat) {
   g.translate(0, -length / 2, 0); // hangs from its top, so it swings at the hip or shoulder
   return new THREE.Mesh(g, mat);
 }
-function makeStudent(kind) {
+function makeDrawnStudent(kind) {
   const p = STUDENT_PAINT[kind];
   const shirt = studentPaint('m_student_shirt', p.shirt);
   const lower = studentPaint('m_student_lower', p.lower);
@@ -840,6 +843,77 @@ function makeStudent(kind) {
     },
   };
 }
+
+// spcc-dev people: the Tripo people, rigged by tools/characters/rig_student.py (19 bones; clips idle, walk, run,
+// made for 1.4 m/s and 3.6 m/s, the walk's own speeds). They face +z in their own frame and are painted with the
+// buildings' two-tone shader plus skinning. They stay off the sun layer: the sun's shadow map is drawn once.
+const PEOPLE = ['boy', 'girl', 'principal', 'father', 'mother'];
+Object.assign(INK, { m_person_boy: 0.358, m_person_girl: 0.384, m_person_principal: 0.41, m_person_father: 0.436, m_person_mother: 0.462 });
+const served = new Set(((await (await fetch(base + 'manifest.json')).json()).files ?? []).map((f) => f.path));
+const people = {};
+await Promise.all(
+  PEOPLE.filter((n) => served.has(`people/spcc_${n}.glb`)).map(async (n) => {
+    people[n] = await loader.loadAsync(`${base}people/spcc_${n}.glb`);
+  }),
+);
+mark('people');
+const mixers = [];
+const made = {};
+function makePerson(name) {
+  if (made[name]) return made[name];
+  const g = people[name];
+  g.scene.traverse((o) => {
+    if (!o.isSkinnedMesh) return;
+    o.material = celFor({ name: 'm_person_' + name, map: o.material.map, color: new THREE.Color(1, 1, 1) }, 0, true);
+    o.frustumCulled = false;
+  });
+  const mixer = new THREE.AnimationMixer(g.scene);
+  mixers.push(mixer);
+  const act = {};
+  for (const clip of g.animations) {
+    act[clip.name] = mixer.clipAction(clip);
+    act[clip.name].play().setEffectiveWeight(clip.name === 'idle' ? 1 : 0);
+  }
+  scene.add(g.scene);
+  made[name] = { root: g.scene, act };
+  return made[name];
+}
+// a person who stands in one place: site X, Y and a heading (0 = north, clockwise), idling from a given moment
+function standPerson(name, X, Y, heading, t) {
+  const { root, act } = makePerson(name);
+  const z = 140 - Y;
+  root.position.set(X, heightAt(X, z), z);
+  root.rotation.y = Math.PI - heading;
+  act.idle.time = t;
+}
+const STEER = 0.15; // how much of the gap between walking and running closes each frame
+function makeStudent(kind) {
+  if (!people[kind]) return makeDrawnStudent(kind);
+  const { root, act } = makePerson(kind);
+  root.visible = false;
+  let runShare = 0;
+  return {
+    place(x, y, z, heading) {
+      root.position.set(x, y, z);
+      root.rotation.y = Math.PI - heading;
+      root.visible = true;
+    },
+    pose(phase, amount, run = false) {
+      runShare += ((run ? 1 : 0) - runShare) * STEER;
+      act.idle.setEffectiveWeight(1 - amount);
+      act.walk.setEffectiveWeight(amount * (1 - runShare));
+      act.run.setEffectiveWeight(amount * runShare);
+    },
+    hide() {
+      root.visible = false;
+    },
+  };
+}
+// The principal welcomes whoever comes in at the MacDonnell Road front gate; two parents wait beside her.
+// Nobody walks into anybody: there is no collision with people yet.
+if (people.principal) standPerson('principal', 18, -10.2, Math.PI, 0.5);
+if (people.father) standPerson('father', 16.3, -12.6, Math.atan2(1.7, 2.4), 1.2);
+if (people.mother) standPerson('mother', 19.8, -12.8, Math.atan2(-1.8, 2.6), 2.1);
 for (let i = 0; i < 8; i++) tick(1 / 30);
 $('loading').style.display = 'none';
-window.__tsf = { relight: (h) => { sky.setHour(h); cast(sky.sunDir); sunShadow(sky.sunDir); }, ready: true, timings, renderer, scene, camera, field, frame, sky, setView, setEye, heightAt, makeStudent, tick, info: () => renderer.info };
+window.__tsf = { relight: (h) => { sky.setHour(h); cast(sky.sunDir); sunShadow(sky.sunDir); }, ready: true, timings, renderer, scene, camera, field, frame, sky, setView, setEye, heightAt, makeStudent, tick, people: () => Object.keys(people), info: () => renderer.info };

@@ -5,7 +5,8 @@ export type StudentKind = "boy" | "girl";
 
 export type SceneStudent = {
   place(x: number, y: number, z: number, heading: number): void;
-  pose(phase: number, amount: number): void;
+  /** phase: radians of the walk cycle; amount: 0 standing .. 1 moving; run: the player holds run */
+  pose(phase: number, amount: number, run: boolean): void;
   hide(): void;
 };
 

@@ -51,6 +51,30 @@ trunk, and joined to a teleport spot. `data/walk/spots.json` holds the teleport 
 run: points that must be reachable from a named spot, and points that must stay blocked. Until the interiors come
 (PR 6), the courtyard and the front of the school are separate pieces, reached by teleport.
 
+## People
+
+The two students, the principal and two parents are Tripo models made from drawn references (no school
+crest or name on them), then rigged in Blender by `tools/characters/rig_student.py`: a 19-bone skeleton,
+weights from bone distance, and three clips (`idle`, `walk` at 1.4 m/s, `run` at 3.6 m/s, the walk's own
+speeds). A skirt height makes a skirt follow the hips instead of splitting with the legs.
+
+```sh
+# Blender 5.3 as a Python module (pip install bpy==5.3.0); one run per person
+python -I tools/characters/rig_student.py -- <tripo.glb> data/build/scene/people/spcc_girl.glb 1.60 0.25 --texture=2048
+```
+
+| Person    | Height | Skirt from |
+| --------- | ------ | ---------- |
+| boy       | 1.66 m | —          |
+| girl      | 1.60 m | 0.25       |
+| principal | 1.58 m | 0.28       |
+| father    | 1.72 m | —          |
+| mother    | 1.60 m | 0.265      |
+
+The models are not in git: their terms of use have not been checked for a public repo yet. The pack step
+serves whatever is in `data/build/scene/people/` as `people/`; without it the walk draws the stand-in
+student from PR 5. The principal and the parents stand at the MacDonnell Road front gate.
+
 ## Download budget
 
 The pack step fails if the scene is over the budget in the implementation plan:
@@ -62,7 +86,7 @@ The pack step fails if the scene is over the budget in the implementation plan:
 | Terrain                                                 | 3 MB  |
 | School, tram, trees, walk grid                          | 3 MB  |
 | Imagined interiors (later; 2 MB per building)           | 8 MB  |
-| Students (later)                                        | 4 MB  |
+| People (two students, the principal, two parents)       | 4 MB  |
 | Everything loaded before you can walk                   | 15 MB |
 | Everything                                              | 45 MB |
 

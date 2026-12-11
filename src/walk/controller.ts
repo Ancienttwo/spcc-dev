@@ -23,6 +23,7 @@ export class Walk {
   readonly orbit: Orbit;
   private phase = 0;
   private swing = 0;
+  private running = false;
   private readonly student: SceneStudent;
   private input: WalkInput | null = null;
   private frame = 0;
@@ -69,6 +70,7 @@ export class Walk {
       this.phase += (moved / STRIDE) * Math.PI * 2;
     }
     const target = moved > 1e-4 ? 1 : 0;
+    this.running = ask.run && target === 1;
     this.swing +=
       Math.sign(target - this.swing) * Math.min(Math.abs(target - this.swing), SWING_RATE * dt);
     this.pos = next;
@@ -77,7 +79,7 @@ export class Walk {
   private draw(dt: number) {
     const h = this.ground(this.pos.X, this.pos.Y);
     this.student.place(this.pos.X, h, toThreeZ(this.pos.Y), this.facing);
-    this.student.pose(this.phase, this.swing);
+    this.student.pose(this.phase, this.swing, this.running);
     const { eye, target } = followView({ ...this.pos, h }, this.orbit, this.ground);
     this.scene.setEye(
       [eye.X, eye.h, toThreeZ(eye.Y)],
