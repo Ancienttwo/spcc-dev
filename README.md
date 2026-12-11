@@ -19,6 +19,11 @@ bun run check    # lint + typecheck + tests + build
 # static site output: dist/client (deployed to Cloudflare Pages)
 ```
 
+### 場景數據 / Scene data
+
+`/walk` reads its terrain, buildings and trees from `public/scene/`, which is generated and never committed.
+Until the pipeline in `tools/` lands, copy a built scene there by hand; the page shows its loading text without it.
+
 ## 目錄 / Layout
 
 | Path      | What                                                                                           |
@@ -26,7 +31,7 @@ bun run check    # lint + typecheck + tests + build
 | `src/`    | TanStack Start app (React, TanStack Router + Query), prerendered to static files               |
 | `tests/`  | Vitest                                                                                         |
 | `tools/`  | Python data pipeline (Lands Department download, terrain, buildings, walk grid) — later change |
-| `vendor/` | Vendored third-party renderer code with its own licence — later change                         |
+| `vendor/` | Vendored Painted Valley renderer (MIT), see `vendor/painted-valley/UPSTREAM.md`                |
 | `data/`   | Hand-made parameters only; raw downloads and built assets are not committed                    |
 
 ## 授權 / Licence

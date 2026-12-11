@@ -6,3 +6,4 @@ coverage/
 # Raw Lands Department downloads and built scene assets never go into git.
 data/raw/
 data/build/
+public/scene/

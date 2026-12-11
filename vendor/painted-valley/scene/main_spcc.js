@@ -1,0 +1,750 @@
+// 圣保罗男女中学 preview (copy of main_tsf.js: LandsD massing, our tram, trees from the orthophoto). 天师府 in the Painted Valley renderer: a prototype to judge the look (PV方案调研, 2026-11-17).
+// Our terrain v2.3 and river, our 36 building glbs lit by a two-tone cel material with PV's inked outline, PV's
+// grass, sky, clouds, far hills and code-grown trees standing where zhiwu_v1 put ours. No walking: a test page
+// sets the camera through window.__tsf.
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+import { bakeGround, COMMON, createField, createFrame } from '../lib/index.js';
+import { createFarWoods } from './farwoods.js';
+import { createHorizon } from './horizon.js';
+import { createSky, createSkyParts } from './sky.js';
+import { createStrokes } from './strokes.js';
+import { coreFragment, growTree, leafFragment, leafTexture, leafVertex, woodFragment, woodVertex } from './trees.js';
+import { culmFragment, growBamboo, growColumn, growLotus, growTiered, growWillow, narrowLeafTexture } from './forms.js';
+import { createRiver } from './water.js';
+import { addFootprint, heightAt, paint, setZones, START, zoneAt } from './world.js';
+import { TSF_LOOK } from './look.js';
+
+const params = new URLSearchParams(location.search);
+const quality = params.get('quality') ?? 'medium';
+const look = params.get('look') ?? 'pv'; // pv: Painted Valley as it comes; zimo: tuned to 紫墨35
+const hour0 = params.has('hour') ? Number(params.get('hour')) : 15.5;
+const timings = {};
+let lap = performance.now();
+const mark = (name) => {
+  const now = performance.now();
+  timings[name] = Math.round(now - lap);
+  lap = now;
+};
+const $ = (id) => document.getElementById(id);
+const say = (t) => ($('loading').textContent = t);
+
+const EXTENT = 1500;
+const GROUND = { extent: EXTENT, extentRes: 1024, centre: [185, 80] };
+
+const canvas = $('view');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', preserveDrawingBuffer: true });
+renderer.setPixelRatio(params.has('dpr') ? Number(params.get('dpr')) : Math.min(window.devicePixelRatio || 1, 1.5));
+renderer.setSize(window.innerWidth, window.innerHeight);
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(50, window.innerWidth / window.innerHeight, 0.12, 40000);
+
+if (look === 'zimo') TSF_LOOK.apply();
+
+say('sky');
+const skyParts = createSkyParts(renderer, {
+  cloudSize: quality === 'low' ? 512 : 1024,
+  cloudSteps: quality === 'low' ? 150 : 200,
+  liveClouds: false,
+  backdropWidth: 4096,
+});
+await skyParts.clouds.compile();
+await skyParts.backdrop.compile();
+skyParts.backdrop.paint();
+skyParts.light(hour0);
+mark('sky');
+
+say('ground');
+// the glbs first: their ground plans keep the grass off courtyards and floors (world.js paved)
+const loader = new GLTFLoader();
+loader.setMeshoptDecoder(MeshoptDecoder);
+const base = '/scene/';
+// ?zones=0: the ground as it was before 铺地 (no paving glbs, no grove, the old bamboo)
+const before = params.get('zones') === '0';
+const list = (await (await fetch(base + 'buildings.json')).json()).filter((b) => !(before && /pudi|zhujing/.test(b.file)));
+// ?interior=tsf_xuantandian: also load that hall's interior glb (same placement), for checking what's inside
+if (params.get('interior')) {
+  const nm = params.get('interior');
+  const b = list.find((x) => x.name === nm);
+  if (b) list.push({ file: 'glb/' + nm + '_interior.glb', t: b.t, name: nm + '_interior' });
+}
+const loaded = await Promise.all(list.map((b) => loader.loadAsync(base + b.file)));
+{
+  const box = new THREE.Box3();
+  const tmp = new THREE.Box3();
+  loaded.forEach((g, i) => {
+    if (/fuqiang|yongdao|pudi/.test(list[i].file)) return; // the long wall, the paths and the paving have their own plans
+    const root = g.scene;
+    root.position.set(list[i].t[0], list[i].t[1], list[i].t[2] + 140);
+    root.updateMatrixWorld(true);
+    root.traverse((o) => {
+      if (!o.isMesh || (o.name && /_col|_lod[12]/.test(o.name))) return;
+      if (o.isInstancedMesh) {
+        o.computeBoundingBox();
+        tmp.copy(o.boundingBox).applyMatrix4(o.matrixWorld);
+      } else {
+        if (!o.geometry.boundingBox) o.geometry.computeBoundingBox();
+        tmp.copy(o.geometry.boundingBox).applyMatrix4(o.matrixWorld);
+      }
+      const cx = (tmp.min.x + tmp.max.x) / 2;
+      const cz = (tmp.min.z + tmp.max.z) / 2;
+      // only what stands on the ground (floors, platforms, courtyard paving, walls round a yard), not roofs
+      if (tmp.min.y > heightAt(cx, cz) + 1.2) return;
+      if ((tmp.max.x - tmp.min.x) * (tmp.max.z - tmp.min.z) > 6000) return;
+      box.copy(tmp).expandByScalar(0.4);
+      addFootprint(box.min.x, box.max.x, box.min.z, box.max.z);
+    });
+  });
+}
+mark('plans');
+// 铺地分区 (pudi_zones.json, from tianshifu/pudi_v*): which ground is stone, kept lawn, grove floor or meadow
+const zones = before ? null : await fetch(base + 'pudi_zones.json').then((r) => (r.ok ? r.json() : null)).catch(() => null);
+let lawnMask = null;
+// 府外竹海 (tianshifu/zhuhai_v1/zhuhai.json): its floor is a grove zone too (leaf litter, little grass). ?zhuhai=0 leaves it out
+const zhuhai = before || params.get('zhuhai') === '0' ? null : await fetch(base + 'zhuhai.json').then((r) => (r.ok ? r.json() : null)).catch(() => null);
+if (zones && zhuhai) zones.zones = [{ type: 'grove_sea', poly: zhuhai.floor }, ...zones.zones];
+if (zones) {
+  setZones(zones.zones);
+  // kept lawn as a mask the grass reads (glsl tallAt): 0.5 m texels over the compound
+  const LX0 = -90, LX1 = 80, LY0 = -70, LY1 = 315, LR = 0.5;
+  const w = Math.round((LX1 - LX0) / LR), h = Math.round((LY1 - LY0) / LR);
+  const d = new Uint8Array(w * h);
+  for (let j = 0; j < h; j++) {
+    const z = 140 - (LY1 - (j + 0.5) * LR); // three z rows from north (small z) to south
+    for (let i = 0; i < w; i++) {
+      const X = LX0 + (i + 0.5) * LR;
+      if (zoneAt(X, 140 - z) === 'lawn') d[j * w + i] = 255;
+    }
+  }
+  lawnMask = new THREE.DataTexture(d, w, h, THREE.RedFormat, THREE.UnsignedByteType);
+  lawnMask.minFilter = lawnMask.magFilter = THREE.LinearFilter;
+  lawnMask.unpackAlignment = 1;
+  lawnMask.needsUpdate = true;
+  lawnMask.box = [LX0, 140 - LY1, 1 / (LX1 - LX0), 1 / (LY1 - LY0)];
+  console.log('zones', zones.zones.length);
+}
+const baked = await bakeGround({ heightAt, paint, ...GROUND });
+mark('bake');
+// bare ground in the compound is paving: grey stone, not the meadow's earth
+const one = (r, g, b, srgb) => {
+  const t = new THREE.DataTexture(new Uint8Array([r, g, b, 255]), 1, 1);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  if (srgb) t.colorSpace = THREE.SRGBColorSpace;
+  t.needsUpdate = true;
+  return t;
+};
+const PAVE = TSF_LOOK.pave(look);
+const field = createField({
+  heightAt,
+  paint,
+  ...GROUND,
+  size: 256,
+  baked,
+  textures: { soil: one(70, 48, 34, true), soilNormal: one(128, 128, 255), dirt: one(...PAVE, true), dirtNormal: one(128, 128, 255) },
+  density: quality === 'low' ? 0.45 : quality === 'medium' ? 0.7 : 1,
+  height: 0.5,
+  seed: 3,
+});
+scene.add(field.group);
+if (lawnMask) {
+  field.uniforms.tLawn.value = lawnMask;
+  field.uniforms.uLawnBox.value.set(...lawnMask.box);
+  if (params.has('lawncut')) field.uniforms.uLawnCut.value = Number(params.get('lawncut'));
+}
+field.uniforms.tStrokes.value = createStrokes(renderer);
+{
+  const RES = 512;
+  const data = new Uint8Array(RES * RES * 2);
+  const step = EXTENT / RES;
+  const byte = (slope) => Math.round(255 * Math.min(1, Math.max(0, 0.5 + slope * 2)));
+  for (let j = 0, k = 0; j < RES; j++) {
+    const z = -EXTENT / 2 + (j + 0.5) * step;
+    for (let i = 0; i < RES; i++) {
+      const x = -EXTENT / 2 + (i + 0.5) * step;
+      data[k++] = byte((field.heightAt(x + 24, z) - field.heightAt(x - 24, z)) / 48);
+      data[k++] = byte((field.heightAt(x, z + 24) - field.heightAt(x, z - 24)) / 48);
+    }
+  }
+  const slope = new THREE.DataTexture(data, RES, RES, THREE.RGFormat, THREE.UnsignedByteType);
+  slope.minFilter = slope.magFilter = THREE.LinearFilter;
+  slope.unpackAlignment = 1;
+  slope.needsUpdate = true;
+  field.uniforms.tSlope.value = slope;
+  field.uniforms.uHeroEye.value.set(START[0], 1.68, START[1]);
+}
+mark('field');
+
+const frame = createFrame(renderer, field, { samples: quality === 'low' ? 0 : 4, bloom: 0.1 });
+const sky = createSky(renderer, field, { parts: skyParts });
+const farWoods = createFarWoods(field);
+scene.add(sky.mesh, createHorizon(field, EXTENT / 2), farWoods.group, createRiver(field, sky));
+TSF_LOOK.grade(frame, field, look);
+frame.paint = params.has('paint') ? Number(params.get('paint')) : quality === 'low' ? 0 : 2;
+mark('sky+horizon');
+
+// ---------------------------------------------------------------- buildings: our glbs, cel-lit, inked
+const buildingVertex = /* glsl */ `
+${COMMON}
+out vec3 vWorld;
+out vec3 vN;
+out vec2 vUv;
+void main() {
+#ifdef USE_INSTANCING
+  mat4 m = modelMatrix * instanceMatrix;
+#else
+  mat4 m = modelMatrix;
+#endif
+  vec4 w = m * vec4(position, 1.0);
+  vWorld = w.xyz;
+  vN = normalize(mat3(m) * normal);
+  vUv = uv;
+  gl_Position = projectionMatrix * viewMatrix * w;
+}
+`;
+const buildingFragment = /* glsl */ `
+${COMMON}
+uniform vec3 uBase;
+uniform float uInk;
+uniform float uHasMap;
+uniform sampler2D tBase;
+uniform vec3 uShadeTint;
+uniform float uLitGain;
+uniform sampler2D tSunDepth;
+uniform mat4 uSunVP;
+uniform vec3 uSunMap;   // texel size, depth bias, on (1) / off (0)
+in vec3 vWorld;
+in vec3 vN;
+in vec2 vUv;
+layout(location = 0) out vec4 outC;
+// the buildings' own shade: under eaves, in corridors, on walls behind a hall (a depth map seen from the sun)
+float sunVisible(vec3 w, vec3 N) {
+  if (uSunMap.z < 0.5) return 1.0;
+  vec4 c = uSunVP * vec4(w + N * 0.06 + uSunDir * 0.04, 1.0);
+  vec3 s = c.xyz / c.w * 0.5 + 0.5;
+  if (any(lessThan(s, vec3(0.0))) || any(greaterThan(s, vec3(1.0)))) return 1.0;
+  float vis = 0.0;
+  for (int j = -1; j <= 1; j++)
+    for (int i = -1; i <= 1; i++)
+      vis += step(s.z - uSunMap.y, texture(tSunDepth, s.xy + vec2(i, j) * uSunMap.x).r);
+  return smoothstep(0.15, 0.85, vis / 9.0);
+}
+void main() {
+  vec3 N = normalize(vN);
+  if (!gl_FrontFacing) N = -N;
+  vec3 base = uBase;
+  if (uHasMap > 0.5) base *= texture(tBase, vUv).rgb;
+  // two tones and a clean turn, as the figures are painted (cel.js); cloud shade passes over too
+  float lit = smoothstep(0.0, 0.05, dot(N, uSunDir) + 0.03) * smoothstep(0.35, 0.6, cloudAt(vWorld.xz));
+  lit *= sunVisible(vWorld, N);
+  vec3 sun = (uSunColor * 0.42 + uSkyColor * 0.3) * uLitGain;
+  float grey = dot(uSkyColor, vec3(0.333));
+  vec3 sky = (mix(uSkyColor, vec3(grey), 0.7) * 1.1 + 0.16) * uShadeTint;
+  // a little lift on faces that look up (roofs read lighter than walls in shade)
+  sky *= 0.85 + 0.25 * max(N.y, 0.0);
+  vec3 col = mix(base * sky, base * sun, lit);
+#ifdef SUN_DEBUG
+  { vec4 c = uSunVP * vec4(vWorld, 1.0); vec3 sp = c.xyz / c.w * 0.5 + 0.5; float d = texture(tSunDepth, sp.xy).r; float v = sunVisible(vWorld, N);
+    col = d > 0.9999 ? vec3(0.0, 0.0, 3.0) : v > 0.5 ? vec3(0.4) : vec3(3.0, 0.0, 0.0);
+    if (sp.z - d > 2.0 / 600.0) col.g = 2.0; }
+#endif
+  outC = vec4(applyFog(col, vWorld), uInk);
+}
+`;
+// one ink number per kind of paint, so a line is drawn where roof meets wall and round every outline
+const INK = { m_pave_pebble: 0.02, m_pave_huajie: 0.02, m_pave_slab: 0.02, m_pave_brick: 0.02, m_pave_litter: 0.02, m_stone: 0.02, m_brick_grey: 0.02, m_soil: 0.02, m_tile_grey: 0.046, m_tile_green: 0.046, m_roof_metal: 0.046, m_wall_red: 0.072, m_plaster_white: 0.098, m_wood_red: 0.124, m_beam_paint: 0.15, m_gold: 0.176, m_plaque_black: 0.202, m_foliage: 0.15, m_trunk: 0.124, lotus_pad: 0.15, lotus_stem: 0.15, lotus_flower: 0.176 };
+// the sun's depth map: what the buildings (and tree crowns) hide from the sun
+const SUN_RES = quality === 'low' ? 2048 : 4096;
+const sunTarget = new THREE.WebGLRenderTarget(SUN_RES, SUN_RES, { depthBuffer: true });
+sunTarget.depthTexture = new THREE.DepthTexture(SUN_RES, SUN_RES);
+sunTarget.depthTexture.type = THREE.UnsignedIntType;
+const sunMap = {
+  tSunDepth: { value: sunTarget.depthTexture },
+  uSunVP: { value: new THREE.Matrix4() },
+  uSunMap: { value: new THREE.Vector3(1 / SUN_RES, 0.0004, params.get('selfshade') === '0' ? 0 : 1) },
+};
+const SUN_LAYER = 1;
+const shadeTint = new THREE.Vector3(1, 1, 1);
+const litGain = { value: 1 };
+const materials = new Map();
+function celFor(src, building) {
+  const name = src.name || 'x';
+  const key = name + '|' + (building % 2) + '|' + (src.map ? src.map.uuid : '');
+  if (materials.has(key)) return materials.get(key);
+  const c = src.color ? src.color.clone() : new THREE.Color(0.5, 0.5, 0.5);
+  const m = new THREE.ShaderMaterial({
+    glslVersion: THREE.GLSL3,
+    vertexShader: buildingVertex,
+    fragmentShader: buildingFragment,
+    uniforms: {
+      ...field.uniforms,
+      uBase: { value: new THREE.Vector3(c.r, c.g, c.b) },
+      uInk: { value: (INK[name] ?? 0.11) + (building % 2) * 0.012 },
+      uHasMap: { value: src.map ? 1 : 0 },
+      tBase: { value: src.map ?? null },
+      uShadeTint: { value: shadeTint },
+      uLitGain: litGain,
+      ...sunMap,
+    },
+    side: THREE.DoubleSide,
+    defines: params.get('sundebug') === '1' ? { SUN_DEBUG: 1 } : {},
+  });
+  materials.set(key, m);
+  return m;
+}
+
+const site = new THREE.Group();
+scene.add(site);
+// 府门 rev14 v4 自带北踏跺（2026-11-18），甬道文件里的临时北踏跺不再显示
+const hidden = (name) => /_col$/.test(name) || /_colgroup$/.test(name) || /_lod[12]$/.test(name) || /_lod[12]_/.test(name);
+const shadowCasters = [];
+async function addGlb(g, t, index, keep) {
+  const root = g.scene;
+  root.position.set(t[0], t[1], t[2] + 0); // gltf (X, Z, -Y)
+  // site Y -> three z = 140 - Y; gltf z is -Y, so shift by 140
+  root.position.z += 140;
+  root.traverse((o) => {
+    if (o.name && hidden(o.name)) o.visible = false;
+  });
+  root.traverse((o) => {
+    if (!o.isMesh) return;
+    let p = o;
+    let show = true;
+    while (p) {
+      if (p.visible === false) show = false;
+      p = p.parent;
+    }
+    const mats = Array.isArray(o.material) ? o.material : [o.material];
+    if (!show || (keep && !keep(o)) || mats.some((m) => m.name === 'm_foliage' || m.name === 'm_trunk') && !keep) {
+      o.visible = false;
+      return;
+    }
+    o.material = Array.isArray(o.material) ? o.material.map((m) => celFor(m, index)) : celFor(o.material, index);
+    o.frustumCulled = false;
+    o.layers.enable(SUN_LAYER);
+    shadowCasters.push(o);
+  });
+  site.add(root);
+}
+say('buildings');
+await Promise.all(list.map((b, i) => addGlb(loaded[i], b.t, i)));
+mark('buildings');
+
+// ---------------------------------------------------------------- ?figures=1: characters and statues for a colour check
+// (taoverse_render v1: do the flat-painted figures sit with PV's own colours?) A line-up in the 二门 courtyard.
+const figureVertex = /* glsl */ `
+${COMMON}
+#include <skinning_pars_vertex>
+out vec3 vWorld;
+out vec3 vN;
+out vec2 vUv;
+void main() {
+  vec3 transformed = vec3(position);
+  vec3 objectNormal = vec3(normal);
+  #include <skinbase_vertex>
+  #include <skinnormal_vertex>
+  #include <skinning_vertex>
+#ifdef USE_INSTANCING
+  mat4 m = modelMatrix * instanceMatrix;
+#else
+  mat4 m = modelMatrix;
+#endif
+  vec4 w = m * vec4(transformed, 1.0);
+  vWorld = w.xyz;
+  vN = normalize(mat3(m) * objectNormal);
+  vUv = uv;
+  gl_Position = projectionMatrix * viewMatrix * w;
+}
+`;
+if (params.get('figures') === '1') {
+  const FIG = [
+    ['nvzhu_rigify_v3.glb', -5.6], ['nanzhu_rigify_v3.glb', -4.0], ['daozhang_rigify_v3.glb', -2.4], ['xiaofan_rigify_v3.glb', -0.8],
+    ['azi_quad_v1.glb', 0.6], ['tsf_statue_wangchang.glb', 2.2], ['tsf_statue_zhaosheng.glb', 3.8], ['statue.glb', 5.8],
+  ];
+  const ray = new THREE.Raycaster();
+  const groundTop = (x, z, from = 6) => {
+    ray.set(new THREE.Vector3(x, from, z), new THREE.Vector3(0, -1, 0));
+    ray.far = from + 2;
+    const hits = ray.intersectObjects(shadowCasters.filter((o) => {
+      const b = o.isInstancedMesh ? o.boundingBox : o.geometry.boundingBox;
+      if (!b) return true;
+      const w = b.clone().applyMatrix4(o.matrixWorld);
+      return x >= w.min.x && x <= w.max.x && z >= w.min.z && z <= w.max.z && w.min.y < 3;
+    }), false);
+    return hits.length ? hits[0].point.y : heightAt(x, z);
+  };
+  site.updateMatrixWorld(true);
+  // ?figpos=X,Y,yaw;X,Y,yaw;...: put the people (not the statues) at these site places instead of the 二门 line-up
+  const figpos = params.get('figpos') ? params.get('figpos').split(';').map((s) => s.split(',').map(Number)) : null;
+  for (const [k, [file, X]] of FIG.entries()) {
+    if (figpos && !figpos[k]) continue;
+    const g = await loader.loadAsync(base + 'fig/' + file);
+    const root = g.scene;
+    const x = figpos ? figpos[k][0] : X;
+    const z = 140 - (figpos ? figpos[k][1] : 96);
+    if (figpos && figpos[k][2] != null) root.rotation.y = figpos[k][2];
+    root.position.set(x, groundTop(x, z, figpos ? 1.2 : 6) + 0.01, z); // under a roof or a crown: cast from just above head height
+    if (g.animations.length) {
+      const mixer = new THREE.AnimationMixer(root);
+      const clip = g.animations.find((a) => a.name === 'idle') ?? g.animations[0];
+      mixer.clipAction(clip).play();
+      mixer.update(0.4);
+    }
+    root.traverse((o) => {
+      if (!o.isMesh) return;
+      const mats = Array.isArray(o.material) ? o.material : [o.material];
+      const made = mats.map((src) => {
+        const c = src.color ? src.color : new THREE.Color(1, 1, 1);
+        return new THREE.ShaderMaterial({
+          glslVersion: THREE.GLSL3,
+          vertexShader: o.isSkinnedMesh ? figureVertex : buildingVertex,
+          fragmentShader: buildingFragment,
+          uniforms: {
+            ...field.uniforms,
+            uBase: { value: new THREE.Vector3(c.r, c.g, c.b) },
+            uInk: { value: 0.23 },
+            uHasMap: { value: src.map ? 1 : 0 },
+            tBase: { value: src.map ?? null },
+            uShadeTint: { value: shadeTint },
+            uLitGain: litGain,
+            ...sunMap,
+          },
+          side: THREE.DoubleSide,
+        });
+      });
+      o.material = Array.isArray(o.material) ? made : made[0];
+      o.frustumCulled = false;
+      o.layers.enable(SUN_LAYER);
+    });
+    scene.add(root);
+    const bb = new THREE.Box3().setFromObject(root), sz = bb.getSize(new THREE.Vector3());
+    console.log('figure', file, sz.x.toFixed(2), sz.y.toFixed(2), sz.z.toFixed(2));
+  }
+  mark('figures');
+}
+
+// ---------------------------------------------------------------- trees: PV's grown trees, our places and kinds
+const SPECIES = {
+  camphor: { o: { trunk: 4.5, girth: 0.62, crown: 7.5, rise: 13, limbs: 7, clump: 2.5, fill: 26, cards: 70, spray: 1.05 }, seed: 11 },
+  huai: { o: { trunk: 4.2, girth: 0.32, crown: 3.6, rise: 5.2, limbs: 5, clump: 1.5, fill: 11, cards: 40, spray: 0.95 }, seed: 23 }, // a clear bole, as the 甬道 槐 are
+  guihua: { o: { trunk: 0.8, girth: 0.14, crown: 2.2, rise: 4.2, limbs: 5, clump: 1.05, fill: 12, cards: 34, spray: 0.7 }, seed: 37 },
+  // forms PV does not grow (forms.js)
+  yuanbai: { grow: growColumn, o: { height: 9, radius: 1.8, girth: 0.26, clumps: 54, clump: 1.05, cards: 22, spray: 0.55 }, seed: 51 },
+  luohansong: { grow: growTiered, o: { height: 7, radius: 2.0, girth: 0.24, tiers: 5, pad: 1.3, cards: 24, spray: 0.55 }, seed: 61 },
+  chuiliu: { grow: growWillow, o: { height: 7, radius: 3.0, trunk: 2.6, girth: 0.3, limbs: 7, tresses: 16, clump: 1.15, cards: 16, spray: 0.85 }, seed: 71, leaf: 'willow' },
+  bamboo: { grow: growBamboo, o: { height: 6.2, culms: 9, spread: 1.1, girth: 0.035, clump: 0.42, cards: 8, spray: 0.55 }, seed: 81, leaf: 'bamboo', culm: true },
+  // 幽篁径: 毛竹 (tall, clear lower stems, leaves only in the top third, leaning toward the path) and 慈竹 (dense, arching)
+  moso: { grow: growBamboo, o: { height: 15, culms: 7, spread: 1.5, girth: 0.06, clump: 0.75, cards: 10, spray: 0.7, lean: 0.1, leafFrom: 0.58, leafStep: 0.065 }, seed: 83, leaf: 'bamboo', culm: true },
+  cizhu: { grow: growBamboo, o: { height: 8, culms: 16, spread: 0.9, girth: 0.035, clump: 0.6, cards: 10, spray: 0.65, droop: 0.22, leafFrom: 0.45 }, seed: 87, leaf: 'bamboo', culm: true },
+};
+const RAMPS = TSF_LOOK.ramps(look);
+const placed = (await (await fetch(base + 'params_trees.json')).json()).trees.filter((t) => SPECIES[t.species]);
+const leafTex = leafTexture();
+const leafTexOf = { willow: narrowLeafTexture('willow'), bamboo: narrowLeafTexture('bamboo') };
+const ramp = (frag, r) =>
+  frag
+    .replace('vec3 col = mix(vec3(0.014, 0.1, 0.1), vec3(0.035, 0.2, 0.12), smoothstep(0.3, 0.42, tone));', 'vec3 col = mix(uR0, uR1, smoothstep(0.3, 0.42, tone));')
+    .replace('col = mix(col, vec3(0.1, 0.36, 0.12), smoothstep(0.56, 0.68, tone));', 'col = mix(col, uR2, smoothstep(0.56, 0.68, tone));')
+    .replace('col = mix(col, vec3(0.3, 0.56, 0.15), smoothstep(0.84, 0.92, tone));', 'col = mix(col, uR3, smoothstep(0.84, 0.92, tone));')
+    .replace('vec3 col = mix(vec3(0.014, 0.1, 0.1), vec3(0.035, 0.19, 0.115), smoothstep(0.3, 0.42, tone));', 'vec3 col = mix(uR0, uR1 * 0.95, smoothstep(0.3, 0.42, tone));')
+    .replace('col = mix(col, vec3(0.09, 0.33, 0.11), smoothstep(0.58, 0.7, tone));', 'col = mix(col, uR2 * 0.92, smoothstep(0.58, 0.7, tone));')
+    .replace('layout(location = 0) out vec4 outC;', 'layout(location = 0) out vec4 outC;\nuniform vec3 uR0, uR1, uR2, uR3;');
+const treeGroup = new THREE.Group();
+scene.add(treeGroup);
+const kinds = {};
+const cards = quality === 'low' ? 0.6 : quality === 'medium' ? 0.8 : 1;
+const matrix = new THREE.Matrix4();
+const q = new THREE.Quaternion();
+const up = new THREE.Vector3(0, 1, 0);
+for (const [name, sp] of Object.entries(SPECIES)) {
+  const mine = placed.filter((t) => t.species === name);
+  if (!mine.length) continue;
+  const kind = (sp.grow ?? growTree)(sp.seed, { ...sp.o, cards: Math.max(2, Math.round(sp.o.cards * cards)) });
+  const nominal = kind.height; // the grown tree's own height, so H in params_zhiwu.json is the height you see
+  kinds[name] = { kind, nominal };
+  const r = RAMPS[name] ?? RAMPS.default;
+  const ru = { uR0: { value: new THREE.Vector3(...r[0]) }, uR1: { value: new THREE.Vector3(...r[1]) }, uR2: { value: new THREE.Vector3(...r[2]) }, uR3: { value: new THREE.Vector3(...r[3]) } };
+  const leafM = new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: leafVertex, fragmentShader: ramp(leafFragment, r), uniforms: { ...field.uniforms, tLeaf: { value: leafTexOf[sp.leaf] ?? leafTex }, ...ru }, side: THREE.DoubleSide, alphaToCoverage: true });
+  const coreM = new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: leafVertex, fragmentShader: ramp(coreFragment, r), uniforms: { ...field.uniforms, tLeaf: { value: leafTex }, ...ru }, side: THREE.DoubleSide });
+  const woodM = new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: woodVertex, fragmentShader: sp.culm ? culmFragment : woodFragment, uniforms: field.uniforms });
+  const leaves = new THREE.InstancedMesh(kind.leaves, leafM, mine.length);
+  const wood = new THREE.InstancedMesh(kind.wood, woodM, mine.length);
+  const core = new THREE.InstancedMesh(kind.core, coreM, mine.length);
+  mine.forEach((t, i) => {
+    const x = t.site[0];
+    const z = 140 - t.site[1];
+    const H = t.size.H ?? nominal;
+    const s = H / nominal;
+    // the crown as wide as zhiwu_v1 says (R), within reason of the height's scale
+    const nw = t.size.R ? THREE.MathUtils.clamp(t.size.R / kind.crown / s, 0.7, 1.4) : 1;
+    t.three = [x, z, s, name, nw];
+    // yaw: given (radians, site frame, toward +X at 0, +Y at π/2) or a scatter; local +x is three +x, site +Y is three -z
+    q.setFromAxisAngle(up, t.yaw != null ? t.yaw : ((i * 2.399) % 6.283) + t.site[0]);
+    matrix.compose(new THREE.Vector3(x, Math.max(heightAt(x, z), t.z ?? 0), z), q, new THREE.Vector3(s * nw, s * (0.95 + 0.1 * ((i * 7) % 5) * 0.25), s * nw));
+    leaves.setMatrixAt(i, matrix);
+    wood.setMatrixAt(i, matrix);
+    core.setMatrixAt(i, matrix);
+  });
+  leaves.frustumCulled = wood.frustumCulled = core.frustumCulled = false;
+  // crowns shade the halls too (their core balls, solid, in the sun's depth map)
+  wood.layers.enable(SUN_LAYER);
+  core.layers.enable(SUN_LAYER);
+  treeGroup.add(wood, core, leaves);
+}
+if (zhuhai) {
+  // 府外竹海: thousands of 毛竹 clumps, in 40 m chunks. Each chunk is a THREE.LOD: the full 幽篁径 毛竹 near the
+  // camera, a lighter one (4 culms, fewer leaf cards) beyond NEAR_M. Chunks are culled by the frustum.
+  const LEVELS = [70, 190]; // full 毛竹 nearer than 70 m, a light one to 190 m, a very light one beyond
+  const sp = SPECIES.moso;
+  const grow = (o) => growBamboo(sp.seed, { ...o, cards: Math.max(2, Math.round(o.cards * cards)) });
+  const full = kinds.moso?.kind ?? grow(sp.o);
+  // the lighter kinds make up in crown what they lose in culms: bigger, solid leaf balls, so the sea stays a sea from above
+  const lite = grow({ ...sp.o, culms: 4, spread: 1.4, clump: 1.6, cards: 5, leafFrom: 0.55, leafStep: 0.09, sides: 4, rows: 6, coreDetail: 0 });
+  const far = grow({ ...sp.o, culms: 3, spread: 1.4, clump: 2.7, cards: 3, leafFrom: 0.55, leafStep: 0.1, sides: 3, rows: 2, coreDetail: 0 });
+  const r = RAMPS.moso ?? RAMPS.default;
+  const ru = { uR0: { value: new THREE.Vector3(...r[0]) }, uR1: { value: new THREE.Vector3(...r[1]) }, uR2: { value: new THREE.Vector3(...r[2]) }, uR3: { value: new THREE.Vector3(...r[3]) } };
+  const leafM = new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: leafVertex, fragmentShader: ramp(leafFragment, r), uniforms: { ...field.uniforms, tLeaf: { value: leafTexOf.bamboo }, ...ru }, side: THREE.DoubleSide, alphaToCoverage: true });
+  const coreM = new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: leafVertex, fragmentShader: ramp(coreFragment, r), uniforms: { ...field.uniforms, tLeaf: { value: leafTex }, ...ru }, side: THREE.DoubleSide });
+  const woodM = new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: woodVertex, fragmentShader: culmFragment, uniforms: field.uniforms });
+  const nominal = full.height;
+  const centre = new THREE.Vector3();
+  const sea = new THREE.Group();
+  let n = 0;
+  for (const ids of Object.values(zhuhai.chunks)) {
+    const cs = ids.map((k) => zhuhai.clumps[k]);
+    centre.set(0, 0, 0);
+    for (const c of cs) centre.add(new THREE.Vector3(c[0], c[2], 140 - c[1]));
+    centre.divideScalar(cs.length);
+    const lod = new THREE.LOD();
+    lod.position.copy(centre);
+    for (const [kind, dist] of [[full, 0], [lite, LEVELS[0]], [far, LEVELS[1]]]) {
+      const g = new THREE.Group();
+      const parts = [new THREE.InstancedMesh(kind.wood, woodM, cs.length), new THREE.InstancedMesh(kind.core, coreM, cs.length), new THREE.InstancedMesh(kind.leaves, leafM, cs.length)];
+      cs.forEach((c, i) => {
+        const s = c[3] / nominal;
+        q.setFromAxisAngle(up, c[4]);
+        matrix.compose(new THREE.Vector3(c[0] - centre.x, Math.max(heightAt(c[0], 140 - c[1]), c[2]) - centre.y, 140 - c[1] - centre.z), q, new THREE.Vector3(s, s, s));
+        for (const m of parts) m.setMatrixAt(i, matrix);
+      });
+      for (const m of parts) m.computeBoundingSphere();
+      parts[0].layers.enable(SUN_LAYER);
+      parts[1].layers.enable(SUN_LAYER);
+      g.add(...parts);
+      lod.addLevel(g, dist);
+    }
+    sea.add(lod);
+    n += cs.length;
+  }
+  treeGroup.add(sea);
+  // their shade on the ground, with the other trees' (cast() below reads placed[].three)
+  if (kinds.moso) for (const c of zhuhai.clumps) placed.push({ three: [c[0], 140 - c[1], c[3] / nominal, 'moso', 1] });
+  console.log('zhuhai', n, 'clumps in', Object.keys(zhuhai.chunks).length, 'chunks');
+}
+{
+  // 荷: pads and flowers in the 百花池 patches, painted like the buildings
+  const patches = (await (await fetch(base + 'params_trees.json')).json()).trees
+    .filter((t) => t.species === 'lotus')
+    .map((t, i) => ({ x: t.site[0], z: 140 - t.site[1], y: t.z ?? 0, rx: t.size.rx ?? 2, ry: t.size.ry ?? 1.5, seed: 400 + i }));
+  if (patches.length) {
+    const g = growLotus(patches);
+    const LOTUS = { pads: ['lotus_pad', 0.12, 0.3, 0.08], stems: ['lotus_stem', 0.16, 0.3, 0.07], flowers: ['lotus_flower', 0.9, 0.42, 0.52] };
+    for (const [k, [name, r, gg, b]] of Object.entries(LOTUS)) {
+      const mesh = new THREE.Mesh(g[k], celFor({ name, color: new THREE.Color(r, gg, b) }, 98));
+      mesh.frustumCulled = false;
+      treeGroup.add(mesh);
+    }
+  }
+}
+mark('trees');
+
+// ---------------------------------------------------------------- shade on the ground: trees (R), buildings (G)
+const RES = 2048;
+const shadeData = new Uint8Array(RES * RES * 2);
+const shade = new THREE.DataTexture(shadeData, RES, RES, THREE.RGFormat, THREE.UnsignedByteType);
+shade.minFilter = shade.magFilter = THREE.LinearFilter;
+shade.unpackAlignment = 1;
+field.uniforms.tShade.value = shade;
+const extentMin = field.uniforms.uExtentMin.value;
+const texel = EXTENT / RES;
+function cast(sunDir) {
+  shadeData.fill(0);
+  const flat = Math.hypot(sunDir.x, sunDir.z) || 1e-3;
+  const sx = sunDir.x / flat;
+  const sz = sunDir.z / flat;
+  const slope = flat / Math.max(sunDir.y, 0.12);
+  // crowns: as PV's trees.js lays them
+  for (const t of placed) {
+    if (!t.three) continue;
+    const [x, z, s, name, nw] = t.three;
+    const { kind } = kinds[name];
+    const r = kind.crown * s * nw * 1.02;
+    const long = Math.hypot(r, kind.height * 0.28 * s * slope);
+    const cx = x - sx * kind.crownY * s * slope;
+    const cz = z - sz * kind.crownY * s * slope;
+    const reach = long + 2;
+    const i0 = Math.max(0, Math.floor((cx - reach - extentMin.x) / texel));
+    const i1 = Math.min(RES - 1, Math.ceil((cx + reach - extentMin.x) / texel));
+    const j0 = Math.max(0, Math.floor((cz - reach - extentMin.y) / texel));
+    const j1 = Math.min(RES - 1, Math.ceil((cz + reach - extentMin.y) / texel));
+    for (let j = j0; j <= j1; j++) {
+      for (let i = i0; i <= i1; i++) {
+        const dx = extentMin.x + (i + 0.5) * texel - cx;
+        const dz = extentMin.y + (j + 0.5) * texel - cz;
+        const al = (dx * sx + dz * sz) / long;
+        const ac = (-dx * sz + dz * sx) / r;
+        const d = Math.hypot(al, ac);
+        if (d >= 1.08) continue;
+        const ang = Math.atan2(ac, al);
+        const edge = 0.9 + 0.09 * Math.sin(ang * 5 + x) + 0.06 * Math.sin(ang * 9 + z);
+        const v = 255 * (1 - THREE.MathUtils.smoothstep(d, edge - 0.16, edge + 0.04));
+        const at = (i + j * RES) * 2;
+        if (v > shadeData[at]) shadeData[at] = v;
+      }
+    }
+  }
+  // buildings: every triangle above the paving, pushed down the sun's line onto the ground, filled
+  const v = new THREE.Vector3();
+  const P = [0, 0, 0, 0, 0, 0];
+  const ux = -sunDir.x / sunDir.y;
+  const uz = -sunDir.z / sunDir.y;
+  const fill = (ax, az, bx, bz, cx, cz) => {
+    const minx = Math.max(0, Math.floor((Math.min(ax, bx, cx) - extentMin.x) / texel));
+    const maxx = Math.min(RES - 1, Math.ceil((Math.max(ax, bx, cx) - extentMin.x) / texel));
+    const minz = Math.max(0, Math.floor((Math.min(az, bz, cz) - extentMin.y) / texel));
+    const maxz = Math.min(RES - 1, Math.ceil((Math.max(az, bz, cz) - extentMin.y) / texel));
+    const area = (bx - ax) * (cz - az) - (bz - az) * (cx - ax);
+    if (Math.abs(area) < 1e-6) return;
+    for (let j = minz; j <= maxz; j++) {
+      const pz = extentMin.y + (j + 0.5) * texel;
+      for (let i = minx; i <= maxx; i++) {
+        const px = extentMin.x + (i + 0.5) * texel;
+        const w0 = (bx - px) * (cz - pz) - (bz - pz) * (cx - px);
+        const w1 = (cx - px) * (az - pz) - (cz - pz) * (ax - px);
+        const w2 = (ax - px) * (bz - pz) - (az - pz) * (bx - px);
+        if ((w0 >= 0 && w1 >= 0 && w2 >= 0) || (w0 <= 0 && w1 <= 0 && w2 <= 0)) shadeData[(i + j * RES) * 2 + 1] = 255;
+      }
+    }
+  };
+  const inst = new THREE.Matrix4();
+  const world = new THREE.Matrix4();
+  site.updateMatrixWorld(true);
+  for (const o of shadowCasters) {
+    const g = o.geometry;
+    const pos = g.attributes.position;
+    const index = g.index;
+    const n = o.isInstancedMesh ? o.count : 1;
+    for (let k = 0; k < n; k++) {
+      world.copy(o.matrixWorld);
+      if (o.isInstancedMesh) {
+        o.getMatrixAt(k, inst);
+        world.multiply(inst);
+      }
+      const tris = index ? index.count / 3 : pos.count / 3;
+      for (let t = 0; t < tris; t++) {
+        let high = 0;
+        for (let c = 0; c < 3; c++) {
+          const vi = index ? index.getX(t * 3 + c) : t * 3 + c;
+          v.fromBufferAttribute(pos, vi).applyMatrix4(world);
+          const ground = heightAt(v.x, v.z);
+          const h = v.y - ground;
+          if (h > high) high = h;
+          P[c * 2] = v.x + ux * h;
+          P[c * 2 + 1] = v.z + uz * h;
+        }
+        if (high < 0.3) continue;
+        fill(P[0], P[1], P[2], P[3], P[4], P[5]);
+      }
+    }
+  }
+  shade.needsUpdate = true;
+}
+
+// the sun's camera: square on to the sun, just big enough for every building
+const sunCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 10);
+sunCam.layers.set(SUN_LAYER);
+const sunDepthMaterial = new THREE.MeshDepthMaterial({ side: THREE.DoubleSide });
+const siteBox = new THREE.Box3();
+function sunShadow(sunDir) {
+  site.updateMatrixWorld(true);
+  siteBox.makeEmpty();
+  for (const o of shadowCasters) {
+    if (o.isInstancedMesh) o.computeBoundingBox();
+    else if (!o.geometry.boundingBox) o.geometry.computeBoundingBox();
+    const b = (o.isInstancedMesh ? o.boundingBox : o.geometry.boundingBox).clone().applyMatrix4(o.matrixWorld);
+    siteBox.union(b);
+  }
+  const centre = siteBox.getCenter(new THREE.Vector3());
+  const radius = siteBox.getSize(new THREE.Vector3()).length() / 2;
+  sunCam.position.copy(centre).addScaledVector(sunDir, radius + 20);
+  sunCam.up.set(0, 1, 0);
+  sunCam.lookAt(centre);
+  sunCam.updateMatrixWorld(true);
+  // fit the frustum to the box's corners, seen from the sun
+  const inv = sunCam.matrixWorldInverse;
+  const lo = new THREE.Vector3(Infinity, Infinity, Infinity);
+  const hi = new THREE.Vector3(-Infinity, -Infinity, -Infinity);
+  for (let i = 0; i < 8; i++) {
+    const p = new THREE.Vector3(i & 1 ? siteBox.max.x : siteBox.min.x, i & 2 ? siteBox.max.y : siteBox.min.y, i & 4 ? siteBox.max.z : siteBox.min.z).applyMatrix4(inv);
+    lo.min(p);
+    hi.max(p);
+  }
+  sunCam.left = lo.x - 2;
+  sunCam.right = hi.x + 2;
+  sunCam.bottom = lo.y - 2;
+  sunCam.top = hi.y + 2;
+  sunCam.near = Math.max(0.1, -hi.z - 30);
+  sunCam.far = -lo.z + 5;
+  sunCam.updateProjectionMatrix();
+  sunMap.uSunVP.value.multiplyMatrices(sunCam.projectionMatrix, sunCam.matrixWorldInverse);
+  // 4 cm of depth, whatever the range
+  sunMap.uSunMap.value.y = (params.has('sunbias') ? Number(params.get('sunbias')) : 0.04) / (sunCam.far - sunCam.near);
+  timings.sunRange = Math.round(sunCam.far - sunCam.near);
+  const before = renderer.getRenderTarget();
+  const auto = renderer.autoClear;
+  renderer.setRenderTarget(sunTarget);
+  renderer.autoClear = true;
+  renderer.clear(true, true, true);
+  scene.overrideMaterial = sunDepthMaterial;
+  renderer.render(scene, sunCam);
+  scene.overrideMaterial = null;
+  renderer.setRenderTarget(before);
+  renderer.autoClear = auto;
+  return { texel: (sunCam.right - sunCam.left) / SUN_RES, range: sunCam.far - sunCam.near };
+}
+
+sky.setHour(hour0);
+cast(sky.sunDir);
+const sunInfo = sunShadow(sky.sunDir);
+timings.sunTexelCm = Math.round(sunInfo.texel * 1000) / 10;
+mark('shade');
+field.setWind(Math.atan2(0.03, -1) + 0.9, 3.5);
+
+const view = { eye: new THREE.Vector3(0, 1.7, 120), at: new THREE.Vector3(0, 4, 60), fov: 50 };
+function place() {
+  camera.position.copy(view.eye);
+  camera.lookAt(view.at);
+  camera.fov = view.fov;
+  camera.aspect = renderer.domElement.width / renderer.domElement.height;
+  camera.updateProjectionMatrix();
+}
+function tick(dt) {
+  place();
+  field.update(dt, camera);
+  frame.update(dt, camera);
+  sky.update(dt, camera);
+  frame.exposure = sky.exposure * (look === 'zimo' ? TSF_LOOK.exposure : 1);
+  renderer.info.autoReset = false;
+  renderer.info.reset();
+  frame.render(scene, camera);
+}
+/** Site coordinates (Blender: X east, Y north, Z up) and a Blender lens (mm, 36 mm film across) to the camera. */
+function setView(eye, target, lens) {
+  view.eye.set(eye[0], eye[2], 140 - eye[1]);
+  view.at.set(target[0], target[2], 140 - target[1]);
+  const aspect = renderer.domElement.width / renderer.domElement.height;
+  const hf = 2 * Math.atan(18 / lens);
+  view.fov = THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(hf / 2) / aspect));
+}
+for (let i = 0; i < 8; i++) tick(1 / 30);
+$('loading').style.display = 'none';
+window.__tsf = { relight: (h) => { sky.setHour(h); cast(sky.sunDir); sunShadow(sky.sunDir); }, ready: true, timings, renderer, scene, camera, field, frame, sky, setView, tick, info: () => renderer.info };

@@ -1,3 +1,4 @@
+import { Link } from "@tanstack/react-router";
 import { CONTACT_EMAIL, LANGS, type Lang, siteCopy } from "./site";
 
 function LangSection({ lang }: Readonly<{ lang: Lang }>) {
@@ -6,6 +7,9 @@ function LangSection({ lang }: Readonly<{ lang: Lang }>) {
     <section lang={lang}>
       <h1>{copy.title}</h1>
       <p>{copy.intro}</p>
+      <p>
+        <Link to="/walk">{copy.enter}</Link>
+      </p>
       <p className="disclaimer">
         {copy.disclaimer} <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>
       </p>
