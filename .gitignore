@@ -1,0 +1,8 @@
+node_modules/
+dist/
+coverage/
+*.log
+.DS_Store
+# Raw Lands Department downloads and built scene assets never go into git.
+data/raw/
+data/build/

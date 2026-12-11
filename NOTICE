@@ -1,0 +1,23 @@
+spcc.dev — third-party notices
+
+LICENSE covers only the code and assets made for this project (noncommercial use).
+The items below keep their own terms.
+
+1. 3D city data
+   Three-dimensional building and terrain data © The Government of the Hong
+   Kong Special Administrative Region, Lands Department. Downloaded by
+   tools/ at build time from the official open-data service; the raw data is
+   not stored in this repository. The credit must stay visible on the site.
+
+2. Painted Valley renderer (to be vendored under vendor/ in a later change)
+   Copyright (c) 2026 Patch (github.com/studyzy/painted-valley). MIT licence. The original licence text will be kept
+   next to the vendored files, with the upstream commit it was taken from.
+
+3. Student characters (to be added in a later change)
+   Generated with Tripo. Whether Tripo-generated models may be redistributed
+   in a public repository is still being checked. Until it is confirmed they
+   will not be committed here.
+
+4. Old photographs
+   Historical photographs were used only as visual reference for the
+   reconstruction. None are stored or redistributed in this repository.
