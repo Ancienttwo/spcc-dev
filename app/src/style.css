@@ -1,0 +1,30 @@
+:root {
+  color-scheme: light;
+  font-family: "Noto Serif TC", "PingFang TC", "Microsoft JhengHei", serif;
+  background: #f4efe4;
+  color: #2b2620;
+}
+body {
+  margin: 0;
+}
+#app {
+  max-width: 40rem;
+  margin: 0 auto;
+  padding: 3rem 1.5rem;
+}
+section + section {
+  margin-top: 3rem;
+  border-top: 1px solid #c9bfa8;
+  padding-top: 2rem;
+}
+h1 {
+  font-weight: 600;
+  letter-spacing: 0.05em;
+}
+.disclaimer {
+  font-size: 0.9rem;
+  color: #5a5146;
+}
+a {
+  color: inherit;
+}

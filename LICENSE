@@ -1,0 +1,24 @@
+spcc.dev
+Copyright (c) 2026 Ancienttwo
+
+CODE
+The source code written for this project is licensed under the
+PolyForm Noncommercial License 1.0.0 (SPDX: PolyForm-Noncommercial-1.0.0).
+https://polyformproject.org/licenses/noncommercial/1.0.0
+
+Required Notice: Copyright (c) 2026 Ancienttwo (https://spcc.dev)
+
+You may use, copy, change and share the code for any noncommercial purpose.
+Commercial use is not permitted without separate written permission.
+
+ASSETS
+Non-code material made for this project (3D models, textures, hand-made scene
+parameters under data/, text and images) is licensed under Creative Commons
+Attribution-NonCommercial 4.0 International (CC BY-NC 4.0).
+https://creativecommons.org/licenses/by-nc/4.0/
+
+THIRD PARTY
+Third-party code and data keep their own terms, including the MIT-licensed
+Painted Valley renderer and the Lands Department 3D data. See NOTICE.
+
+The full texts of both licences will be added to LICENSES/ in a later change.

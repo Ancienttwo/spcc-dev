@@ -1,0 +1,25 @@
+{
+  "name": "spcc-dev",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "description": "Unofficial walkable reconstruction of an old Hong Kong school campus with the Peak Tram and Hong Kong Park.",
+  "license": "PolyForm-Noncommercial-1.0.0",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "lint": "biome check .",
+    "format": "biome check --write .",
+    "check": "bun run lint && bun run typecheck && bun run test && bun run build"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.6.10",
+    "happy-dom": "^21.0.4",
+    "typescript": "7.0.2",
+    "vite": "8.4.2",
+    "vitest": "5.1.2"
+  }
+}
