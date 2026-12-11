@@ -1,0 +1,47 @@
+import { describe, expect, it } from "vitest";
+import { checkBudget, MB } from "../tools/pack/budget";
+
+const served = [
+  { path: "glb/spcc_city_near.glb", bytes: 1.4 * MB },
+  { path: "glb/spcc_infra.glb", bytes: 0.3 * MB },
+  { path: "glb/spcc_city_far.glb", bytes: 2.6 * MB },
+  { path: "height.d16.gz", bytes: 1.6 * MB },
+  { path: "gc.u8.gz", bytes: 0.2 * MB },
+  { path: "glb/spcc_school.glb", bytes: 0.04 * MB },
+  { path: "params_trees.json", bytes: 1 * MB },
+];
+
+describe("Given the packed scene files", () => {
+  it("When every group is inside its limit, Then the budget reports no problems", () => {
+    const r = checkBudget(served);
+    expect(r.problems).toEqual([]);
+    expect(r.firstWalk).toBeCloseTo(7.14 * MB, -3);
+  });
+
+  it("When the far ring grows past 4 MB, Then the budget names that group", () => {
+    const r = checkBudget([...served, { path: "glb/spcc_city_far.glb", bytes: 2 * MB }]);
+    expect(r.problems).toEqual(["far buildings: 4.60 MB, over 4.00 MB"]);
+  });
+
+  it("When a file has no group, Then it is reported rather than shipped unchecked", () => {
+    const r = checkBudget([...served, { path: "height.f32", bytes: 10 * MB }]);
+    expect(r.problems).toContain("height.f32 has no place in the budget");
+  });
+
+  it("When one imagined interior is over 2 MB, Then that building is named", () => {
+    const r = checkBudget([...served, { path: "interior/main_block.glb", bytes: 2.5 * MB }]);
+    expect(r.problems).toEqual([
+      "interior/main_block.glb is 2.50 MB, over 2.00 MB for one building",
+    ]);
+  });
+
+  it("When the files loaded before walking pass 15 MB, Then the first-walk limit is reported", () => {
+    const big = [
+      { path: "glb/spcc_city_near.glb", bytes: 7.9 * MB },
+      { path: "glb/spcc_city_far.glb", bytes: 3.9 * MB },
+      { path: "height.d16.gz", bytes: 2.9 * MB },
+      { path: "glb/spcc_school.glb", bytes: 1 * MB },
+    ];
+    expect(checkBudget(big).problems).toEqual(["first walk download: 15.70 MB, over 15.00 MB"]);
+  });
+});

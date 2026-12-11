@@ -1,60 +1,19 @@
-:root {
-  color-scheme: light;
-  font-family: "Noto Serif TC", "PingFang TC", "Microsoft JhengHei", serif;
-  background: #f4efe4;
-  color: #2b2620;
-}
-body {
-  margin: 0;
-}
-#app {
-  max-width: 40rem;
-  margin: 0 auto;
-  padding: 3rem 1.5rem;
-}
-section + section {
-  margin-top: 3rem;
-  border-top: 1px solid #c9bfa8;
-  padding-top: 2rem;
-}
-h1 {
-  font-weight: 600;
-  letter-spacing: 0.05em;
-}
-.disclaimer {
-  font-size: 0.9rem;
-  color: #5a5146;
-}
-a {
-  color: inherit;
+@import "tailwindcss" source("../");
+
+@theme {
+  --color-paper: #f4efe4;
+  --color-ink: #2b2620;
+  --color-ink-soft: #5a5146;
+  --color-rule: #c9bfa8;
+  --color-sky: #dfeaf0;
+  --font-serif: "Noto Serif TC", "PingFang TC", "Microsoft JhengHei", serif;
 }
 
-.walk {
-  position: fixed;
-  inset: 0;
-  overflow: hidden;
-  background: #dfeaf0;
-}
-.walk canvas {
-  display: block;
-  width: 100%;
-  height: 100%;
-}
-#loading {
-  position: fixed;
-  inset: 0;
-  display: grid;
-  place-items: center;
-  background: #dfeaf0;
-}
-#credits {
-  position: fixed;
-  right: 8px;
-  bottom: 6px;
-  font:
-    10px / 1.35 system-ui,
-    sans-serif;
-  color: rgba(255, 255, 255, 0.85);
-  text-shadow: 0 0 3px rgba(0, 0, 0, 0.55);
-  pointer-events: none;
+@layer base {
+  html {
+    color-scheme: light;
+  }
+  body {
+    @apply m-0 bg-paper font-serif text-ink;
+  }
 }

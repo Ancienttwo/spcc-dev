@@ -1,5 +1,60 @@
 # tools
 
-Python build pipeline, added in a later change: download Lands Department 3D data,
-extract terrain, build the school and surroundings, pre-2008 changes, walk grid, pack.
-Raw downloads go to `data/raw/` and built assets to `data/build/`; neither is committed.
+Builds the `/walk` scene from the Lands Department's open 3D data. Nothing here is measured by hand:
+terrain, building shapes and the tram line all come from the 3D Visualisation Map sheets
+(the tram centreline is traced on that data's own orthophoto).
+
+## What you need
+
+- Python 3.11+ with `numpy` and `pillow` (`python3 -m pip install -r tools/requirements.txt`)
+- Bun (the repo's version, see `package.json`) for the pack step
+
+## 1. Get the six sheets
+
+Download these "3D Visualisation Map (non-textured, GLTF0, tile based)" sheets from the
+[dataset page on data.gov.hk](https://data.gov.hk/en-data/dataset/hk-landsd-openmap-3d-visualisation-map-tile-based-models)
+and put the zips in `data/raw/` (about 335 MB in all):
+
+11-SW-8D, 11-SW-9C, 11-SW-13B, 11-SW-13D, 11-SW-14A, 11-SW-14C
+
+`tools/landsd/sheets.json` holds the size and SHA-256 of each zip this scene was built from.
+The data is free to use under the [data.gov.hk terms](https://data.gov.hk/en/terms-and-conditions)
+and must credit the Government of the HKSAR, Lands Department (the site does, on the walk page and in `NOTICE`).
+
+## 2. Build
+
+```sh
+python3 -I tools/landsd/unpack.py data/raw data/build/sheets
+python3 -I tools/scene/terrain_ext.py data/build/kit data/build/sheets/*
+python3 -I tools/scene/build_kit.py data/build/scene data/build/kit data/build/sheets/*
+bun tools/pack/index.ts data/build/scene public/scene
+```
+
+| Step                   | Makes                                                                                                 | Time (cloud VM) |
+| ---------------------- | ----------------------------------------------------------------------------------------------------- | --------------- |
+| `landsd/unpack.py`     | checks each zip's SHA-256, unpacks to `data/build/sheets/<sheet>/`                                    | seconds         |
+| `scene/terrain_ext.py` | 1 m height grid, ground classes (trees, paving, water, building plans), orthophoto                    | ~30 s           |
+| `scene/build_kit.py`   | raw glbs (school with its facades, city split into near and far rings, roads, tram), trees, tram line | ~5 s            |
+| `pack/index.ts`        | the served files in `public/scene/`, `manifest.json`, and the budget check                            | ~5 s            |
+
+`terrain_ext.py` and `build_kit.py` give the same bytes on every run.
+
+## Download budget
+
+The pack step fails if the scene is over the budget in the implementation plan:
+
+| Group                                                   | Limit |
+| ------------------------------------------------------- | ----- |
+| Near buildings (city within 450 m of the school, roads) | 8 MB  |
+| Far buildings                                           | 4 MB  |
+| Terrain                                                 | 3 MB  |
+| School, tram, trees, walk grid                          | 3 MB  |
+| Imagined interiors (later; 2 MB per building)           | 8 MB  |
+| Students (later)                                        | 4 MB  |
+| Everything loaded before you can walk                   | 15 MB |
+| Everything                                              | 45 MB |
+
+How it gets there: glbs drop their flat normals (the building shader works them out per pixel),
+are welded, quantized and meshopt-compressed; the far ring is also simplified to about half its
+triangles, with no vertex moved more than about 1 m. Terrain is stored as 16-bit heights
+(2 cm steps) as differences along each row, then gzipped; the format is in `src/scene/terrainPack.ts`.
