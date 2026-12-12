@@ -124,8 +124,8 @@ def upper(g, t):
     fr = g["fore"] - 8 * max(0.0, c) ** 1.5
     return {"upper_arm.L": (g["arm"] * c, 14, 0), "upper_arm.R": (-g["arm"] * c, -14, 0),
             "forearm.L": (fl, 0, 0), "forearm.R": (fr, 0, 0),
-            "spine": (-g["lean"], 0, 4 * math.cos(t)), "chest": (0, 0, -3 * math.cos(t)),
-            "head": (g["lean"] * 0.6, 0, -1.5 * math.cos(t))}
+            "spine": (g["lean"], 0, 4 * math.cos(t)), "chest": (0, 0, -3 * math.cos(t)),
+            "head": (-g["lean"] * 0.6, 0, -1.5 * math.cos(t))}
 
 
 def ankles(frames, h):
