@@ -1,14 +1,14 @@
 // Turns the raw scene from tools/scene/build_kit.py into the files the walk page serves, then checks
 // them against the download budget. Exits 1 if anything is over.
-// The walk grid (data/walk) is served as walk.json and walk.bits.gz.
+// The walk grid (data/walk) is served as walk.json and walk.bits.gz; rigged people (<raw>/people) as people/.
 // Usage: bun tools/pack/index.ts <raw scene dir> <served dir, normally public/scene>
-import { copyFile, mkdir, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
+import { access, copyFile, mkdir, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import { gzipSync } from "node:zlib";
 import { encodeHeight, HEIGHT_OFFSET, HEIGHT_STEP } from "../../src/scene/terrainPack.ts";
 import { checkBudget, formatReport, type SizedFile } from "./budget.ts";
-import { packGlb, type Simplify } from "./glb.ts";
+import { packGlb, packPerson, type Simplify } from "./glb.ts";
 
 // Far ring: keep about half the triangles, never moving a vertex more than ~1 m
 // (meshopt's error is relative to the mesh's extent, about 2 km here).
@@ -40,6 +40,22 @@ async function packGlbs(raw: string, out: string) {
   }
 }
 
+// The rigged people (Tripo models, not in git) are optional: without <raw>/people the walk draws a stand-in student.
+async function packPeople(raw: string, out: string) {
+  const dir = join(raw, "people");
+  if (
+    !(await access(dir).then(
+      () => true,
+      () => false,
+    ))
+  )
+    return;
+  await mkdir(join(out, "people"), { recursive: true });
+  for (const name of await readdir(dir))
+    if (/^spcc_[a-z]+\.glb$/.test(name))
+      await writeFile(join(out, "people", name), await packPerson(join(dir, name)));
+}
+
 async function copyJson(raw: string, out: string) {
   for (const name of await readdir(raw))
     if (name.endsWith(".json")) await copyFile(join(raw, name), join(out, name));
@@ -67,7 +83,12 @@ const [raw, out] = process.argv.slice(2);
 if (!raw || !out) throw new Error("usage: bun tools/pack/index.ts <raw scene dir> <served dir>");
 await rm(out, { recursive: true, force: true });
 await mkdir(out, { recursive: true });
-await Promise.all([packTerrain(raw, out), packGlbs(raw, out), copyJson(raw, out)]);
+await Promise.all([
+  packTerrain(raw, out),
+  packGlbs(raw, out),
+  packPeople(raw, out),
+  copyJson(raw, out),
+]);
 await copyWalk(out);
 const files = (await listFiles(out)).filter((f) => f.path !== "manifest.json");
 const report = checkBudget(files);

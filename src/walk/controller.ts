@@ -2,12 +2,27 @@
 import { clampPitch, followView, type Orbit } from "./camera.ts";
 import type { WalkGrid } from "./grid.ts";
 import { WalkInput } from "./input.ts";
-import { headingOf, type MoveInput, type Pos, step, wishVector } from "./move.ts";
+import {
+  approach,
+  headingOf,
+  type MoveInput,
+  type Pos,
+  RUN_SPEED,
+  slide,
+  travel,
+  WALK_SPEED,
+  wishVector,
+} from "./move.ts";
 import { type SceneApi, type SceneStudent, type StudentKind, toThreeZ } from "./sceneApi.ts";
 
-const STRIDE = 1.3; // metres a full walk cycle
+// Metres one cycle (two steps) covers. The clips are made for these (tools/characters/gait.py, WALK and RUN):
+// change one, change both, or the feet slide.
+export const WALK_STRIDE = 1.15;
+export const RUN_STRIDE = 2.2;
 const TURN_RATE = 10; // how fast the student turns to face where they walk
-const SWING_RATE = 6; // how fast arms and legs start and stop swinging
+const ACCEL = 9; // how fast the speed closes on what the player asks for, per second
+const BLEND = 14; // how fast the pose follows the speed, per second
+const REST = 0.03; // metres a second; slower than this the student is standing
 const FOV = 55;
 const STILL: MoveInput = { forward: 0, right: 0, run: false };
 
@@ -17,12 +32,19 @@ export function turnToward(from: number, to: number, k: number): number {
   return from + gap * Math.min(1, k);
 }
 
+/** a blend this close to 0 or 1 is that end, so a still student is exactly still */
+function settle(x: number): number {
+  return x < 0.002 ? 0 : x > 0.998 ? 1 : x;
+}
+
 export class Walk {
   pos: Pos;
   facing: number;
   readonly orbit: Orbit;
   private phase = 0;
-  private swing = 0;
+  private velocity: Pos = { X: 0, Y: 0 };
+  private amount = 0;
+  private run = 0;
   private readonly student: SceneStudent;
   private input: WalkInput | null = null;
   private frame = 0;
@@ -61,23 +83,37 @@ export class Walk {
   }
 
   private walk(dt: number, ask: MoveInput) {
-    const next = step(this.grid, this.pos, wishVector(ask, this.orbit.heading), ask.run, dt);
+    const wish = wishVector(ask, this.orbit.heading);
+    const top = ask.run ? RUN_SPEED : WALK_SPEED;
+    const v = this.velocity;
+    const go = { X: wish.X * top, Y: wish.Y * top };
+    const dX = travel(v.X, go.X, ACCEL, dt);
+    const dY = travel(v.Y, go.Y, ACCEL, dt);
+    this.velocity = { X: approach(v.X, go.X, ACCEL, dt), Y: approach(v.Y, go.Y, ACCEL, dt) };
+    const still = Math.hypot(this.velocity.X, this.velocity.Y) < REST;
+    if (still) this.velocity = { X: 0, Y: 0 };
+    const next = still ? this.pos : slide(this.grid, this.pos, dX, dY);
     const moved = Math.hypot(next.X - this.pos.X, next.Y - this.pos.Y);
-    if (moved > 1e-4) {
+    if (moved > 0) {
       const way = headingOf({ X: next.X - this.pos.X, Y: next.Y - this.pos.Y });
       this.facing = turnToward(this.facing, way, TURN_RATE * dt);
-      this.phase += (moved / STRIDE) * Math.PI * 2;
     }
-    const target = moved > 1e-4 ? 1 : 0;
-    this.swing +=
-      Math.sign(target - this.swing) * Math.min(Math.abs(target - this.swing), SWING_RATE * dt);
+    this.pose(moved / dt, dt);
+    this.phase += (moved / (WALK_STRIDE + (RUN_STRIDE - WALK_STRIDE) * this.run)) * Math.PI * 2;
     this.pos = next;
+  }
+
+  /** the pose follows how fast the student really goes, so a wall stops the legs too */
+  private pose(speed: number, dt: number) {
+    const share = (speed - WALK_SPEED) / (RUN_SPEED - WALK_SPEED);
+    this.amount = settle(approach(this.amount, Math.min(1, speed / WALK_SPEED), BLEND, dt));
+    this.run = settle(approach(this.run, Math.min(1, Math.max(0, share)), BLEND, dt));
   }
 
   private draw(dt: number) {
     const h = this.ground(this.pos.X, this.pos.Y);
     this.student.place(this.pos.X, h, toThreeZ(this.pos.Y), this.facing);
-    this.student.pose(this.phase, this.swing);
+    this.student.pose(this.phase, this.amount, this.run);
     const { eye, target } = followView({ ...this.pos, h }, this.orbit, this.ground);
     this.scene.setEye(
       [eye.X, eye.h, toThreeZ(eye.Y)],

@@ -29,13 +29,26 @@ function clear(grid: WalkGrid, X: number, Y: number, dX: number, dY: number): bo
 /** moves pos by the wish for dt seconds; if the way is shut it slides along X or Y instead */
 export function step(grid: WalkGrid, pos: Pos, wish: Pos, run: boolean, dt: number): Pos {
   const v = (run ? RUN_SPEED : WALK_SPEED) * dt;
-  const dX = wish.X * v;
-  const dY = wish.Y * v;
+  return slide(grid, pos, wish.X * v, wish.Y * v);
+}
+
+/** moves pos by (dX, dY); if the way is shut it slides along X or Y instead, or stays */
+export function slide(grid: WalkGrid, pos: Pos, dX: number, dY: number): Pos {
   if (dX === 0 && dY === 0) return pos;
   if (clear(grid, pos.X + dX, pos.Y + dY, dX, dY)) return { X: pos.X + dX, Y: pos.Y + dY };
   if (dX !== 0 && clear(grid, pos.X + dX, pos.Y, dX, 0)) return { X: pos.X + dX, Y: pos.Y };
   if (dY !== 0 && clear(grid, pos.X, pos.Y + dY, 0, dY)) return { X: pos.X, Y: pos.Y + dY };
   return pos;
+}
+
+/** moves `from` toward `to` at `rate` per second, the same at any frame rate */
+export function approach(from: number, to: number, rate: number, dt: number): number {
+  return to + (from - to) * Math.exp(-rate * dt);
+}
+
+/** how far a speed that approaches `to` from `from` at `rate` carries you in dt, exactly */
+export function travel(from: number, to: number, rate: number, dt: number): number {
+  return to * dt + ((from - to) * (1 - Math.exp(-rate * dt))) / rate;
 }
 
 /** heading (0 = north, clockwise) that faces along a site direction */
