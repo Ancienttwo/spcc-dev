@@ -886,23 +886,30 @@ function standPerson(name, X, Y, heading, t) {
   root.rotation.y = Math.PI - heading;
   act.idle.time = t;
 }
-const STEER = 0.15; // how much of the gap between walking and running closes each frame
+const TURN = Math.PI * 2;
+const smooth = (a) => a * a * (3 - 2 * a);
+// The walk and run clips share one cycle (the left foot lands a quarter of the way in), so they are posed at the
+// same share of their cycle: the walk page moves the phase on by the distance walked, and the feet keep to the
+// ground at any speed, against a wall too. Only the idle runs on the clock.
 function makeStudent(kind) {
   if (!people[kind]) return makeDrawnStudent(kind);
   const { root, act } = makePerson(kind);
   root.visible = false;
-  let runShare = 0;
+  for (const a of [act.walk, act.run]) a.setEffectiveTimeScale(0);
   return {
     place(x, y, z, heading) {
       root.position.set(x, y, z);
       root.rotation.y = Math.PI - heading;
       root.visible = true;
     },
-    pose(phase, amount, run = false) {
-      runShare += ((run ? 1 : 0) - runShare) * STEER;
-      act.idle.setEffectiveWeight(1 - amount);
-      act.walk.setEffectiveWeight(amount * (1 - runShare));
-      act.run.setEffectiveWeight(amount * runShare);
+    pose(phase, amount, run = 0) {
+      const at = ((phase / TURN) % 1 + 1) % 1;
+      const w = smooth(amount);
+      act.walk.time = at * act.walk.getClip().duration;
+      act.run.time = at * act.run.getClip().duration;
+      act.idle.setEffectiveWeight(1 - w);
+      act.walk.setEffectiveWeight(w * (1 - run));
+      act.run.setEffectiveWeight(w * run);
     },
     hide() {
       root.visible = false;

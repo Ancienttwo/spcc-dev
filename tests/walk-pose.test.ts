@@ -1,29 +1,35 @@
 import { describe, expect, it } from "vitest";
-import { Walk } from "../src/walk/controller";
+import { RUN_STRIDE, WALK_STRIDE, Walk } from "../src/walk/controller";
 import { WalkGrid } from "../src/walk/grid";
+import { RUN_SPEED, WALK_SPEED } from "../src/walk/move";
 import type { SceneApi, SceneStudent } from "../src/walk/sceneApi";
 
-/** a 10 m x 10 m grid at 0.5 m, open everywhere, with one spot in the middle facing north */
+/** a 40 m x 40 m grid at 0.5 m, open everywhere, with one spot near the south edge facing north */
 function openGrid(): WalkGrid {
-  const cols = 21;
-  const rows = 21;
+  const cols = 81;
+  const rows = 81;
   const bits = new Uint8Array(Math.ceil((cols * rows) / 8)).fill(255);
   const spot = {
     id: "mid",
     zh: "中",
     en: "Middle",
-    at: [5, 5] as [number, number],
+    at: [20, 5] as [number, number],
     face: [0, 1] as [number, number],
   };
-  return new WalkGrid({ x0: 0, y1: 10, step: 0.5, cols, rows, start: "mid", spots: [spot] }, bits);
+  return new WalkGrid({ x0: 0, y1: 40, step: 0.5, cols, rows, start: "mid", spots: [spot] }, bits);
 }
 
-/** a scene that only records how the student was posed */
+type Pose = { phase: number; amount: number; run: number; z: number };
+
+/** a scene that only records where the student stood and how they were posed */
 function recordingScene() {
-  const poses: { amount: number; run: boolean }[] = [];
+  const poses: Pose[] = [];
+  let z = 0;
   const student: SceneStudent = {
-    place: () => {},
-    pose: (_phase, amount, run) => poses.push({ amount, run }),
+    place: (_x, _y, at) => {
+      z = at;
+    },
+    pose: (phase, amount, run) => poses.push({ phase, amount, run, z }),
     hide: () => {},
   };
   const scene: SceneApi = {
@@ -36,32 +42,102 @@ function recordingScene() {
   return { scene, poses };
 }
 
+const WALK = { forward: 1, right: 0, run: false };
+const RUN = { forward: 1, right: 0, run: true };
+const STILL = { forward: 0, right: 0, run: false };
+
+/** runs the walk for `seconds` at `fps` holding `ask`, and returns every pose */
+function hold(ask: typeof WALK, seconds: number, fps = 60, kind: "boy" | "girl" = "boy") {
+  const { scene, poses } = recordingScene();
+  const walk = new Walk(scene, openGrid(), kind);
+  for (let i = 0; i < Math.round(seconds * fps); i++) walk.update(1 / fps, ask);
+  return { walk, poses };
+}
+
 describe("Given a student standing in the open", () => {
   it("When nothing is held, Then the student is posed standing and not running", () => {
-    const { scene, poses } = recordingScene();
-    new Walk(scene, openGrid(), "girl").update(1 / 60);
-    expect(poses.at(-1)).toEqual({ amount: 0, run: false });
+    const { poses } = hold(STILL, 1 / 60, 60, "girl");
+    expect(poses.at(-1)).toMatchObject({ amount: 0, run: 0 });
   });
 
   it("When forward is held with run, Then the student is posed running", () => {
-    const { scene, poses } = recordingScene();
-    const walk = new Walk(scene, openGrid(), "boy");
-    for (let i = 0; i < 30; i++) walk.update(1 / 60, { forward: 1, right: 0, run: true });
-    expect(poses.at(-1)?.run).toBe(true);
+    const { poses } = hold(RUN, 1);
+    expect(poses.at(-1)?.run).toBeGreaterThan(0.9);
     expect(poses.at(-1)?.amount).toBeGreaterThan(0.9);
   });
 
   it("When forward is held without run, Then the student is posed walking", () => {
-    const { scene, poses } = recordingScene();
-    const walk = new Walk(scene, openGrid(), "boy");
-    for (let i = 0; i < 30; i++) walk.update(1 / 60, { forward: 1, right: 0, run: false });
-    expect(poses.at(-1)?.run).toBe(false);
+    const { poses } = hold(WALK, 1);
+    expect(poses.at(-1)?.run).toBe(0);
+    expect(poses.at(-1)?.amount).toBeGreaterThan(0.9);
   });
 
   it("When run is held but the student cannot move, Then the student is not posed running", () => {
+    const { poses } = hold({ forward: 0, right: 0, run: true }, 1 / 60);
+    expect(poses.at(-1)?.run).toBe(0);
+  });
+});
+
+describe("Given a student who starts, speeds up and stops", () => {
+  it("When forward is first held, Then the student speeds up over a few frames instead of jumping to full speed", () => {
+    const { poses } = hold(WALK, 3 / 60);
+    const first = Math.abs((poses[1]?.z ?? 0) - (poses[0]?.z ?? 0)) * 60;
+    expect(first).toBeLessThan(WALK_SPEED * 0.5);
+    expect(poses[0]?.amount).toBeLessThan(0.5);
+  });
+
+  it("When run is pressed while walking, Then the walk turns into a run over several frames", () => {
     const { scene, poses } = recordingScene();
     const walk = new Walk(scene, openGrid(), "boy");
-    walk.update(1 / 60, { forward: 0, right: 0, run: true });
-    expect(poses.at(-1)?.run).toBe(false);
+    for (let i = 0; i < 60; i++) walk.update(1 / 60, WALK);
+    walk.update(1 / 60, RUN);
+    expect(poses.at(-1)?.run).toBeLessThan(0.3);
+    for (let i = 0; i < 60; i++) walk.update(1 / 60, RUN);
+    expect(poses.at(-1)?.run).toBeGreaterThan(0.9);
+  });
+
+  it("When forward is let go, Then the student comes to rest within half a second and stays put", () => {
+    const { scene, poses } = recordingScene();
+    const walk = new Walk(scene, openGrid(), "boy");
+    for (let i = 0; i < 60; i++) walk.update(1 / 60, WALK);
+    for (let i = 0; i < 30; i++) walk.update(1 / 60, STILL);
+    const z = poses.at(-1)?.z;
+    expect(poses.at(-1)?.amount).toBeLessThan(0.05);
+    for (let i = 0; i < 30; i++) walk.update(1 / 60, STILL);
+    expect(poses.at(-1)?.z).toBe(z);
+    expect(poses.at(-1)?.amount).toBe(0);
+  });
+
+  it("When the frame rate changes, Then the student goes as far and blends to a run as much", () => {
+    const slow = hold(RUN, 0.5, 30).poses.at(-1);
+    const fast = hold(RUN, 0.5, 120).poses.at(-1);
+    expect(Math.abs((slow?.z ?? 0) - (fast?.z ?? 0))).toBeLessThan(0.03);
+    expect(Math.abs((slow?.run ?? 0) - (fast?.run ?? 0))).toBeLessThan(0.03);
+  });
+});
+
+describe("Given the legs follow the ground", () => {
+  /** walk cycles per metre over the last second of a long hold */
+  function cyclesPerMetre(ask: typeof WALK) {
+    const { poses } = hold(ask, 3);
+    const a = poses[poses.length - 61];
+    const b = poses.at(-1);
+    return (
+      ((b?.phase ?? 0) - (a?.phase ?? 0)) / (2 * Math.PI) / Math.abs((b?.z ?? 0) - (a?.z ?? 0))
+    );
+  }
+
+  it("When walking at full speed, Then one walk cycle covers one walking stride", () => {
+    expect(cyclesPerMetre(WALK)).toBeCloseTo(1 / WALK_STRIDE, 3);
+  });
+
+  it("When running at full speed, Then one cycle covers one running stride", () => {
+    expect(cyclesPerMetre(RUN)).toBeCloseTo(1 / RUN_STRIDE, 3);
+  });
+
+  it("When running, Then the student reaches the running speed", () => {
+    const { poses } = hold(RUN, 3);
+    const a = poses[poses.length - 61];
+    expect(Math.abs((poses.at(-1)?.z ?? 0) - (a?.z ?? 0))).toBeCloseTo(RUN_SPEED, 1);
   });
 });

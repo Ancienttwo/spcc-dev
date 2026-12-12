@@ -5,20 +5,25 @@
 skirt_hem (optional) is the hem height as a share of body height; skirt vertices above it follow the hips
 by half and the thighs by a smooth left-right share, so a skirt doesn't split when the thighs swing.
 
-The Tripo model is 1 unit tall, A-pose, facing -Y (Blender), feet at z=0. A 17-bone humanoid is placed
+The Tripo model is 1 unit tall, A-pose, facing -Y (Blender), feet at z=0. A 19-bone humanoid is placed
 from body proportions plus the fingertip the mesh actually has, the skin weights come from distance to
-each bone (deterministic, no bone-heat solve to fail), and the three clips are written as keyframes.
+each bone (deterministic, no bone-heat solve to fail), and the three clips are written as keyframes at 60 fps.
 The texture is cut to --texture px (default 1024); the site uses 2048, which keeps all five people inside the
-4 MB people budget once packed (tools/pack). Clips are made for 1.4 m/s (walk) and 3.6 m/s (run).
+4 MB people budget once packed (tools/pack). Walk and run come from gait.py: one stride each, with the feet
+planted for that person's height, made for 1.4 m/s and 3.6 m/s. The walk page plays them by distance walked.
 """
 import math
+import os
 import sys
 
 import bpy
 import numpy as np
 from mathutils import Euler, Matrix, Quaternion, Vector
 
-FPS = 30
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # -I leaves the script's own folder off the path
+import gait  # noqa: E402
+
+FPS = 60
 TEXTURE = 1024
 SPINE = [("hips", (0, 0, 0.55), (0, 0, 0.62), None), ("spine", (0, 0, 0.62), (0, 0, 0.71), "hips"),
          ("chest", (0, 0, 0.71), (0, 0, 0.80), "spine"), ("neck", (0, 0, 0.80), (0, 0, 0.85), "chest"),
@@ -131,47 +136,43 @@ def local_q(rig, name, euler_deg):
     return rest.inverted() @ q @ rest
 
 
-def pose_fn(kind):
-    """Return f(phase) -> {bone: (rx, ry, rz)} in degrees, and the hips bob in metres."""
-    if kind == "idle":
-        def f(t):
-            b = math.sin(t)
-            return {"chest": (1.5 * b, 0, 0), "spine": (0, 0, 1.0 * math.sin(t / 2)), "head": (-1.0 * b, 0, 0),
-                    "upper_arm.L": (0, 14 + b, 0), "upper_arm.R": (0, -14 - b, 0),
-                    "forearm.L": (-6, 0, 0), "forearm.R": (-6, 0, 0)}, 0.004 * b
-        return f
-    a, k, arm, fore, bob, lean = (25, 35, 20, -12, 0.018, 3) if kind == "walk" else (40, 75, 38, -70, 0.04, 9)
-
-    def f(t):
-        s, c = math.sin(t), math.cos(t)
-        return {"thigh.L": (-a * s, 0, 0), "thigh.R": (a * s, 0, 0),
-                "shin.L": (6 + k * max(0.0, c), 0, 0), "shin.R": (6 + k * max(0.0, -c), 0, 0),
-                "foot.L": (-8 * s, 0, 0), "foot.R": (8 * s, 0, 0),
-                "upper_arm.L": (arm * s, 14, 0), "upper_arm.R": (-arm * s, -14, 0),
-                "forearm.L": (fore, 0, 0), "forearm.R": (fore, 0, 0),
-                "spine": (-lean, 0, 4 * s), "chest": (0, 0, -3 * s), "head": (lean * 0.6, 0, -1.5 * s)}, -bob * math.cos(2 * t)
-    return f
+def idle(frames):
+    """breathing and a slow sway, the arms hanging: per frame ({bone: degrees}, hips rise in metres)."""
+    out = []
+    for fr in range(frames + 1):
+        t = 2 * math.pi * fr / frames
+        b = math.sin(t)
+        out.append(({"chest": (1.5 * b, 0, 0), "spine": (0, 0, 1.0 * math.sin(t / 2)), "head": (-1.0 * b, 0, 0),
+                     "upper_arm.L": (0, 14 + b, 0), "upper_arm.R": (0, -14 - b, 0),
+                     "forearm.L": (-6, 0, 0), "forearm.R": (-6, 0, 0)}, 0.004 * b))
+    return out
 
 
-def add_clip(rig, kind, seconds):
+def add_clip(rig, kind, poses):
+    """keys every frame of a looping clip; the last frame repeats the first, so the loop has no seam."""
     act = bpy.data.actions.new(kind)
     rig.animation_data_create()
     rig.animation_data.action = act
-    frames = round(seconds * FPS)
-    f = pose_fn(kind)
-    for fr in range(frames + 1):
-        rots, bob = f(2 * math.pi * fr / frames)
+    for fr, (rots, rise) in enumerate(poses):
         for pb in rig.pose.bones:
             pb.rotation_mode = "QUATERNION"
             pb.rotation_quaternion = local_q(rig, pb.name, rots.get(pb.name, (0, 0, 0)))
             pb.keyframe_insert("rotation_quaternion", frame=fr + 1)
         hips = rig.pose.bones["hips"]
-        hips.location = (0, bob, 0)  # the hips bone points up, so its own y is up
+        hips.location = (0, rise, 0)  # the hips bone points up, so its own y is up
         hips.keyframe_insert("location", frame=fr + 1)
     track = rig.animation_data.nla_tracks.new()
     track.name = kind
     track.strips.new(kind, 1, act)
     rig.animation_data.action = None
+
+
+def clips(height):
+    """idle on the clock; walk and run each one stride long at their own speed (gait.WALK, gait.RUN)."""
+    walk = round(gait.WALK["stride"] / gait.WALK["speed"] * FPS)
+    run = round(gait.RUN["stride"] / gait.RUN["speed"] * FPS)
+    return (("idle", idle(3 * FPS)), ("walk", gait.cycle("walk", height, walk)),
+            ("run", gait.cycle("run", height, run)))
 
 
 def shrink_texture(size):
@@ -189,8 +190,8 @@ def main():
     mesh = load(src)
     rig, bones = build_armature(mesh, height)
     skin(mesh, rig, bones, height, hem)
-    for kind, secs in (("idle", 3.0), ("walk", 1.0), ("run", 0.66)):
-        add_clip(rig, kind, secs)
+    for kind, poses in clips(height):
+        add_clip(rig, kind, poses)
     shrink_texture(texture)
     bpy.context.scene.render.fps = FPS
     bpy.ops.export_scene.gltf(filepath=out, export_format="GLB", export_animation_mode="NLA_TRACKS",
