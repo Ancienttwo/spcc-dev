@@ -14,6 +14,7 @@ import { coreFragment, growTree, leafFragment, leafTexture, leafVertex, woodFrag
 import { culmFragment, growBamboo, growColumn, growLotus, growTiered, growWillow, narrowLeafTexture } from './forms.js';
 import { createRiver } from './water.js';
 import { addFootprint, heightAt, paint, setZones, START, zoneAt } from './world.js';
+import { gateTraffic } from './schoolLife.js';
 import { interiorView } from './interior.js';
 import { clearPaths } from '../../../src/walk/pathClearance.ts';
 import { hongKongPark } from './park.js';
@@ -826,10 +827,11 @@ function place() {
   camera.aspect = renderer.domElement.width / renderer.domElement.height;
   camera.updateProjectionMatrix();
 }
-const indoors = interiorView(renderer);
-function drawInside(level, x, y, heading, pitch, student, dt) {
+const people = {};
+const indoors = interiorView(renderer,people);
+function drawInside(level, x, y, heading, pitch, student, dt, elapsed) {
   for (const mixer of mixers) mixer.update(dt);
-  indoors.draw(level, x, y, heading, pitch, student.model, dt);
+  indoors.draw(level, x, y, heading, pitch, student.model, dt, elapsed);
 }
 function tick(dt) {
   indoors.leave();
@@ -837,6 +839,7 @@ function tick(dt) {
   place();
   parkTime.value += dt;
   animatePark(dt,camera);
+  updateGate(dt,camera);
   field.update(dt, camera);
   frame.update(dt, camera);
   sky.update(dt, camera);
@@ -983,13 +986,16 @@ function makeDrawnStudent(kind) {
 const PEOPLE = ['boy', 'girl', 'principal', 'father', 'mother'];
 Object.assign(INK, { m_person_boy: 0.358, m_person_girl: 0.384, m_person_principal: 0.41, m_person_father: 0.436, m_person_mother: 0.462 });
 const served = new Set(((await (await fetch(base + 'manifest.json')).json()).files ?? []).map((f) => f.path));
-const people = {};
 await Promise.all(
   PEOPLE.filter((n) => served.has(`people/spcc_${n}.glb`)).map(async (n) => {
     people[n] = await loader.loadAsync(`${base}people/spcc_${n}.glb`);
   }),
 );
 mark('people');
+function personMaterial(name,map){
+  return celFor({ name: 'm_person_' + name, map, color: new THREE.Color(1, 1, 1) }, 0, true);
+}
+const updateGate=gateTraffic(people,scene,field,personMaterial);
 const mixers = [];
 const made = {};
 function makePerson(name) {
@@ -997,7 +1003,7 @@ function makePerson(name) {
   const g = people[name];
   g.scene.traverse((o) => {
     if (!o.isSkinnedMesh) return;
-    o.material = celFor({ name: 'm_person_' + name, map: o.material.map, color: new THREE.Color(1, 1, 1) }, 0, true);
+    o.material = personMaterial(name,o.material.map);
     o.frustumCulled = false;
   });
   const mixer = new THREE.AnimationMixer(g.scene);

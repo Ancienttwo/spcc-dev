@@ -13,6 +13,7 @@ import {
 } from "../src/walk/interior";
 import { RUN_SPEED, slide, WALK_SPEED } from "../src/walk/move";
 import type { SceneApi, SceneStudent } from "../src/walk/sceneApi";
+import { BREAK, CLASS, classroomGroup, SchoolDay, studentAt } from "../src/walk/schoolDay";
 import { connections, stops, Tram, tripSeconds } from "../src/walk/tram";
 
 /** a 40 m x 40 m grid at 0.5 m, open everywhere, with one spot near the south edge facing north */
@@ -334,6 +335,58 @@ describe("The Peak Tram", () => {
       expect(car.frame).toMatchObject({ from, to, progress: 0 });
       car.advance(60);
       expect(car.report(pos)).toMatchObject({ state: "platform", destination: to });
+    }
+  });
+});
+
+describe("Campus life", () => {
+  it("rings once on each transition, including early class starts", () => {
+    const bells: boolean[] = [];
+    const day = new SchoolDay((teaching) => bells.push(teaching));
+    day.advance(BREAK - 1);
+    expect(day.report("main", 3, "main-3-0")).toMatchObject({
+      teaching: false,
+      seconds: 1,
+      classroom: { zh: "中三課室" },
+    });
+    day.startLesson();
+    day.startLesson();
+    day.advance(CLASS);
+    expect(day.report("main", 3, "corridor")).toMatchObject({
+      teaching: false,
+      lesson: 2,
+      seconds: BREAK,
+      classroom: undefined,
+    });
+    day.advance(BREAK);
+    expect(bells).toEqual([true, false, true]);
+  });
+  it("takes both pupils through every classroom doorway and back to their own desks", () => {
+    for (const wing of ["main", "east"] as const) {
+      const building = buildings[wing];
+      for (let n = building.min; n <= building.max; n++) {
+        const plan = layoutAt(wing, n);
+        for (const room of plan.rooms.filter((r) => r.use === "classroom")) {
+          const { desks, lanes } = classroomGroup(room, plan.furniture);
+          for (const lane of [0, 1]) {
+            const route = lanes[lane];
+            if (!route) throw new Error("Missing pupil");
+            for (let t = 0; t < BREAK + 17; t += 0.1) {
+              const p = studentAt(route, t, lane);
+              if (p.walking && !indoorOpen(n, building.x + p.x, p.y))
+                throw new Error(`Blocked route in ${room.id} at ${t}`);
+            }
+            const back = studentAt(route, BREAK + 18, lane);
+            expect(back.sit).toBe(1);
+            expect(
+              desks.some(
+                (d) => Math.abs(d.x - back.x) < 0.01 && Math.abs(d.y - 0.32 - back.y) < 0.01,
+              ),
+            ).toBe(true);
+            expect(studentAt(route, BREAK - 0.1, lane).sit).toBe(0);
+          }
+        }
+      }
     }
   });
 });

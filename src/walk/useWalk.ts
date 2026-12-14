@@ -1,6 +1,7 @@
 // Brings up the walk once the scene and the walk grid are both in, and hands the page what it needs.
 import { useCallback, useEffect, useRef, useState } from "react";
 import { GATE } from "../site";
+import { SchoolBell } from "./bell";
 import { type Location, Walk } from "./controller.ts";
 import { loadWalk, type Spot, type WalkGrid } from "./grid.ts";
 import type { MoveInput } from "./move.ts";
@@ -44,19 +45,23 @@ export function useWalk(canvas: React.RefObject<HTMLCanvasElement | null>) {
         : (place?.room ?? spots.find((s) => s.id === place?.outside));
   const parts = useRef<{ scene: SceneApi; grid: WalkGrid } | null>(null);
   const walk = useRef<Walk | null>(null);
+  const dialog = useRef<HTMLDialogElement>(null);
+  const [bell] = useState(() => new SchoolBell());
+  const [sound, setSound] = useState(false);
 
   const start = useCallback(
     (kind: StudentKind, loop = true) => {
       const p = parts.current;
       if (!p || walk.current) return;
-      walk.current = new Walk(p.scene, p.grid, kind, setPlace);
+      setSound(bell.enable());
+      walk.current = new Walk(p.scene, p.grid, kind, setPlace, (teaching) => bell.ring(teaching));
       const spot = landingSpot(p.grid, location.search);
       walk.current.teleport(spot.id);
 
       if (loop && canvas.current) walk.current.start(canvas.current);
       setStage("walking");
     },
-    [canvas],
+    [canvas, bell],
   );
 
   useEffect(() => {
@@ -74,8 +79,9 @@ export function useWalk(canvas: React.RefObject<HTMLCanvasElement | null>) {
     return () => {
       live = false;
       walk.current?.stop();
+      bell.close();
     };
-  }, []);
+  }, [bell]);
 
   const teleport = useCallback((id: string) => {
     if (!walk.current || !parts.current) return;
@@ -97,10 +103,10 @@ export function useWalk(canvas: React.RefObject<HTMLCanvasElement | null>) {
     };
   }, [start, teleport]);
 
-  const takePassage = useCallback(
-    (destination?: number) => walk.current?.takePassage(destination),
-    [],
-  );
+  const takePassage = useCallback((destination?: number) => {
+    if (dialog.current) dialog.current.showModal();
+    else walk.current?.takePassage(destination);
+  }, []);
   useEffect(() => {
     function key(e: KeyboardEvent) {
       if (
@@ -124,6 +130,17 @@ export function useWalk(canvas: React.RefObject<HTMLCanvasElement | null>) {
     teleport,
     place,
     takePassage,
+    dialog,
+    sound,
+    toggle: () => {
+      if (sound) {
+        bell.mute();
+        setSound(false);
+      } else if (bell.enable()) {
+        setSound(true);
+        bell.ring(true);
+      }
+    },
     turnAround: () => walk.current?.turnAround(),
   };
 }

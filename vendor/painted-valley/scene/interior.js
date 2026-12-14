@@ -22,6 +22,7 @@ import {
 } from '../../../src/walk/interior.ts';
 import { circulation } from './schoolStairs.js';
 import { sportsHall } from './sportsHall.js';
+import { schoolLife } from './schoolLife.js';
 import { furnish } from './schoolFurniture.js';
 
 function painted(w, h, draw) {
@@ -335,7 +336,7 @@ function release(group) {
   for (const resource of resources) resource.dispose();
 }
 
-export function interiorView(renderer) {
+export function interiorView(renderer,people) {
   const scene = new T.Scene();
   scene.background = new T.Color(0xcbe5ef);
   scene.fog = new T.FogExp2(0xfff2de, 0.022);
@@ -417,7 +418,8 @@ export function interiorView(renderer) {
   );
   contact.rotation.x = -Math.PI / 2;
   scene.add(contact);
-  function draw(level, x, y, heading, pitch, student, dt) {
+  const updateLife=schoolLife(scene,people,contact);
+  function draw(level, x, y, heading, pitch, student, dt,elapsed) {
     enter(student);
 
     if (!core) {
@@ -480,6 +482,7 @@ export function interiorView(renderer) {
     camera.position.set(eye.X, eyeFloor + height, -eye.Y);
     const ahead = 0.72 + (1 - look) * 0.28;
     camera.lookAt(x + sin * ahead, feet + 1.28 - pitch * 1.16, -y - cos * ahead);
+    updateLife(level,x,y,elapsed,portrait,camera);
     renderer.setRenderTarget(null);
     renderer.render(scene, camera);
   }

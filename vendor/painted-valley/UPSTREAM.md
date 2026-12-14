@@ -33,3 +33,7 @@ packed centreline. The generated tram GLB contains only the track bed.
 
 `scene/park.js` builds Hong Kong Park from the site plan in `data/walk/park.json`.
 It shares the geometry batching and bilingual signs in `scene/scenery.js` with the tram.
+
+`scene/schoolLife.js` clones the loaded rigs for independent pupil and teacher poses.
+The indoor timetable and aisle routes live in `src/walk/schoolDay.ts`. The actors
+share meshes and textures with the player and gate figures.
