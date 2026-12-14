@@ -30,6 +30,7 @@ import {
 } from "./move.ts";
 import { type SceneApi, type SceneStudent, type StudentKind, toThreeZ } from "./sceneApi.ts";
 
+import { streetHeight } from "./streets.ts";
 import { Tram, type TramStatus } from "./tram.ts";
 
 const TURN_RATE = 10; // how fast the student turns to face where they walk
@@ -90,7 +91,8 @@ export class Walk {
     this.teleport(grid.header.start);
   }
 
-  private ground = (X: number, Y: number) => this.scene.heightAt(X, toThreeZ(Y));
+  private ground = (X: number, Y: number) =>
+    streetHeight(X, Y) ?? this.scene.heightAt(X, toThreeZ(Y));
 
   private report() {
     const room = this.floor !== null ? roomAt(this.floor, this.pos) : null;
@@ -251,7 +253,7 @@ export class Walk {
     this.scene.setEye(
       [eye.X, eye.h, toThreeZ(eye.Y)],
       [target.X, target.h, toThreeZ(target.Y)],
-      FOV,
+      streetHeight(this.pos.X, this.pos.Y) !== undefined ? (aspect < 0.75 ? 74 : 62) : FOV,
     );
     this.scene.tick(dt);
   }

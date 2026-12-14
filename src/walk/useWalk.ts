@@ -5,6 +5,7 @@ import { type Location, Walk } from "./controller.ts";
 import { loadWalk, type Spot, type WalkGrid } from "./grid.ts";
 import type { MoveInput } from "./move.ts";
 import { type SceneApi, type StudentKind, sceneApi } from "./sceneApi.ts";
+import { stops } from "./tram.ts";
 
 export type WalkStage = "loading" | "choose" | "walking" | "failed";
 
@@ -36,9 +37,11 @@ export function useWalk(canvas: React.RefObject<HTMLCanvasElement | null>) {
   const [spots, setSpots] = useState<Spot[]>([]);
   const [place, setPlace] = useState<Location>();
   const current =
-    place?.tram && place.tram.state !== "board"
-      ? { id: "tram", zh: "山頂纜車", en: "Peak Tram" }
-      : (place?.room ?? spots.find((s) => s.id === place?.outside));
+    place?.tram?.state === "board"
+      ? stops[place.tram.destination]
+      : place?.tram
+        ? { id: "tram", zh: "山頂纜車", en: "Peak Tram" }
+        : (place?.room ?? spots.find((s) => s.id === place?.outside));
   const parts = useRef<{ scene: SceneApi; grid: WalkGrid } | null>(null);
   const walk = useRef<Walk | null>(null);
 

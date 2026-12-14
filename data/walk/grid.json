@@ -1,10 +1,10 @@
 {
  "note": "made by tools/scene/walk_grid.py; site metres, rows from y1 down, least significant bit first",
- "x0": -55.0,
+ "x0": -90.0,
  "y1": 297.0,
  "step": 0.5,
- "cols": 1045,
- "rows": 665,
+ "cols": 1115,
+ "rows": 704,
  "start": "back_gate",
  "spots": [
   {
@@ -16,8 +16,8 @@
     18
    ],
    "face": [
-    0,
-    1
+    -10,
+    -13
    ]
   },
   {
@@ -55,8 +55,8 @@
     58
    ],
    "face": [
-    -1,
-    0.4
+    0.52,
+    1
    ]
   },
   {
@@ -96,6 +96,32 @@
    "face": [
     0,
     -1
+   ]
+  },
+  {
+   "id": "macdonnell_station",
+   "zh": "麥當勞道站",
+   "en": "MacDonnell Road station",
+   "at": [
+    -83,
+    -47.5
+   ],
+   "face": [
+    0.7,
+    1.6
+   ]
+  },
+  {
+   "id": "kennedy_station",
+   "zh": "堅尼地道站",
+   "en": "Kennedy Road station",
+   "at": [
+    16.5,
+    103
+   ],
+   "face": [
+    -1.0,
+    -1.6
    ]
   }
  ]

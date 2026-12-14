@@ -27,7 +27,7 @@ export function tripSeconds(from: number, to: number) {
 export class Tram {
   private time = 0;
   private duration = 1;
-  private from = stops.findIndex((s) => s.access === "back_gate");
+  private from = stops.findIndex((s) => s.access !== undefined);
   private to = this.from;
   private aboard = false;
   private view: TramView = "follow";
@@ -72,12 +72,13 @@ export class Tram {
   }
   report(pos: Pos) {
     if (!this.aboard) {
-      const near = connections.find((s) => Math.hypot(s.X - pos.X, s.Y - pos.Y) < 3.25);
-      if (!near) {
+      const near = connections.find((s) => Math.hypot(s.X - pos.X, s.Y - pos.Y) < 38);
+      // Bring the train into view on approach. Boarding is only offered on the landing.
+      if (near) this.from = this.to = near.station;
+      if (!near || Math.hypot(near.X - pos.X, near.Y - pos.Y) > 1.7) {
         this.status = null;
         return null;
       }
-      this.from = this.to = near.station;
     }
     const state = !this.aboard ? "board" : this.time ? "riding" : "platform";
     const seconds = Math.ceil(this.time);

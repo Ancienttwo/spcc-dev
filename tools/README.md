@@ -41,19 +41,19 @@ bun tools/pack/index.ts data/build/scene public/scene
 | `landsd/unpack.py`     | checks each zip's SHA-256, unpacks to `data/build/sheets/<sheet>/`                                    | seconds         |
 | `scene/terrain_ext.py` | 1 m height grid, ground classes (trees, paving, water, building plans), orthophoto                    | ~30 s           |
 | `scene/build_kit.py`   | raw glbs (school with its facades, city split into near and far rings, roads, tram), trees, tram line | ~7 s            |
-| `scene/walk_grid.py`   | the walk grid in `data/walk/` (kept in git), from `zones.json` and `spots.json`                       | ~3 s            |
+| `scene/walk_grid.py`   | the walk grid in `data/walk/` (kept in git), from zones, spots and streets                            | ~3 s            |
 | `pack/index.ts`        | the served files in `public/scene/`, `manifest.json`, and the budget check                            | ~5 s            |
 
 `terrain_ext.py`, `build_kit.py` and `walk_grid.py` give the same bytes on every run.
 
 ## The walk
 
-`data/walk/zones.json` says where a student may walk: the campus, Hong Kong Park, and the way between them
-(Tramway Path on the east side of the tram, then Kennedy Road), hand-traced on the orthophoto. `walk_grid.py`
-turns it into a 0.5 m grid: a cell is open when it is in a zone, not too steep (35°, or 60° on a path with steps
-the 1 m terrain smooths into a bank), not under a building or in water, not on the tram track and not on a tree
-trunk, and joined to a teleport spot. `data/walk/spots.json` holds the teleport spots and the walk checks the tests
-run: points that must be reachable from a named spot, and points that must stay blocked. The exterior grid still has separate front gate and
+`data/walk/zones.json` supplies the ground-level walk areas. The grid filters those cells by
+slope, building and water classes, track clearance and trees. The elevated walks in
+`data/walk/streets.json` use site X, Y and height above 62 mPD. These estimated profiles
+drive scene clearance, treads, walk heights, station entrances and the raised crossing.
+`walk_grid.py` samples a 0.5 m grid and keeps connected cells. `data/walk/spots.json`
+holds the other starting points and the reachability and exclusion checks. The exterior grid still has separate front gate and
 courtyard components. The main block connects them through the 3/F and 2/F corridors.
 `src/walk/interior.ts` holds the imagined floor plans, passage locations and collision footprints.
 The indoor follow camera, stairs and furnishings use those plans directly. Main B2–5/F and

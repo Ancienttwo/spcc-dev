@@ -179,7 +179,7 @@ function TramControls({
             ),
           )}
           <button type="button" onClick={() => teleport(exit ?? "back_gate")}>
-            {exit ? (en ? "Walk from here" : "接駁步行") : en ? "Back to school" : "返回校園"}
+            {exit ? (en ? "Walk from here" : "下車步行") : en ? "Back to school" : "返回校園"}
           </button>
         </div>
       </section>
@@ -202,7 +202,7 @@ function TramControls({
         <kbd>F</kbd>
         {riding
           ? views[nextView[trip.view]]
-          : (en ? "Walk to " : "步行接駁 · ") + destination + (en ? " station" : "站")}
+          : (en ? "Board at " : "乘車 · ") + destination + (en ? "" : "站")}
         <Icon name="next" />
       </button>
     </>

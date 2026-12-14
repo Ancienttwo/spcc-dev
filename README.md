@@ -26,7 +26,7 @@ Build it with the pipeline in [`tools/`](tools/README.md) (Lands Department shee
 without it the walk shows a retry button and a link home. The entry page uses a baked WebP view of
 the reconstructed portico so it can open without loading Three.js or the packed scene.
 
-Start at the front gate with `/walk`, or choose any of the seven places listed in `data/walk/grid.json`.
+Start at the front gate with `/walk`, or choose any of the nine places listed in `data/walk/grid.json`.
 For example, `/walk?lang=en&spot=courtyard` starts in the courtyard in English. The map menu switches
 places during the walk. Use WASD or the arrow keys to move, Shift to run and Q/E or dragging to turn.
 On touchscreens, slide on the left to move and drag on the right to look around.
@@ -40,14 +40,16 @@ corridor. Take the left flight up or the right flight down, cross the landing an
 The map lists the imagined rooms. Two covered walks link Main 3/F to East 5/F and Main 2/F to
 East 4/F. Walk west from Main 2/F to the sports hall. The sports equipment is scenery.
 
-從地圖選「後門」或「纜車旁」，按 F 或點按鈕接駁至麥當勞道站或堅尼地道站，再選目的地。
-途中按 F 切換車外、車廂及車頭視角。到站後可轉乘，兩個接駁站可返回步行區，其他站可直接返回校園。
+從後門沿纜車徑上行至麥當勞道站，或下行經天橋前往堅尼地道站。岔路向東沿堅尼地道通往香港公園。
+走到站台按 F 或點「乘車」選目的地。途中按 F 切換車外、車廂及車頭視角。地圖也可直接選站。
 
-Choose Back gate or By the tram to connect to MacDonnell Road or Kennedy Road. Press F or tap
-to reach the platform, then select a destination. F cycles exterior, interior and front views.
+Walk uphill from the back gate to MacDonnell Road station or downhill along Tramway Path
+to Kennedy Road station. Take the eastern fork towards Hong Kong Park. Both stations
+are also map destinations. Press F or tap at the landing to board and choose a station.
+F cycles exterior, interior and front views. The stairs, footbridge and platforms are approximate.
 The six stations follow the [Transport Department route](https://www.td.gov.hk/filemanager/en/content_13/peaktram_e.pdf).
 Journey times are compressed. Only the two campus connections lead to walkable streets.
-Rebuild the scene from all nine sheets when upgrading from the short shuttle.
+Rebuild the scene and walk grid together after updating street geometry.
 
 Use `?quality=low` for a lighter render or `?capture=1` to preserve the drawing buffer for a capture.
 At medium quality the front gate uses a warm afternoon light. Brickwork, windows and the doors are

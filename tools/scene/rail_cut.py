@@ -24,7 +24,7 @@ def outside(triangle, planes):
         polygon = inside
 
 
-def clear(triangles, normals, line, offset, stations):
+def clear(triangles, normals, line, widths):
     low, high = triangles.min(axis=1), triangles.max(axis=1)
     # Only subdivide faces near the surveyed right of way.
     near = np.zeros(len(low), bool)
@@ -46,7 +46,7 @@ def clear(triangles, normals, line, offset, stations):
         side = np.array([axis[2],0,-axis[0]])
         side /= np.linalg.norm(side)
         up = np.cross(axis,side)
-        width = 6.6 if any(i-10 <= k <= j+10 for k in stations) else 4.6+max(offset[i:j+1])
+        width = max(widths[i:j+1])
         planes = [(n,n@middle+r) for n,r in (
             (axis,np.linalg.norm(b-a)/2+.75),(-axis,np.linalg.norm(b-a)/2+.75),
             (side,width),(-side,width),(up,5.9),(-up,.35))]

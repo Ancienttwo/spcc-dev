@@ -3,6 +3,10 @@ import { gunzipSync, gzipSync } from "node:zlib";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { type WalkGrid as Grid, loadWalk, WalkGrid, type WalkHeader } from "../src/walk/grid";
 
+import { slide } from "../src/walk/move";
+import { sections, streetHeight } from "../src/walk/streets";
+import { Tram } from "../src/walk/tram";
+
 type Check = { at: [number, number]; why: string; joins?: string };
 const header = JSON.parse(readFileSync("data/walk/grid.json", "utf8")) as WalkHeader;
 const checks = JSON.parse(readFileSync("data/walk/spots.json", "utf8")) as {
@@ -48,8 +52,39 @@ describe("Given the walk grid kept in the repo", () => {
 
   it("When the back gate is left, Then the tram side, the road and the park are all reachable on foot", () => {
     const fromGate = joinedTo(grid, grid.cellAt(...grid.spot("back_gate").at));
-    for (const id of ["tram_side", "road", "aviary", "park_top"])
+    for (const id of [
+      "macdonnell_station",
+      "kennedy_station",
+      "tram_side",
+      "road",
+      "aviary",
+      "park_top",
+    ])
       expect(fromGate[grid.cellAt(...grid.spot(id).at)], id).toBe(1);
+  });
+
+  it("walks the station route in both directions and only boards on the landings", () => {
+    const tram = new Tram();
+    for (const id of ["back_gate", "tram_side"]) {
+      const [X, Y] = grid.spot(id).at;
+      expect(tram.report({ X, Y })).toBeNull();
+    }
+    const route = sections.filter((s) => s.name !== "Kennedy Road");
+    for (const reverse of [false, true]) {
+      const [X, Y] = grid.spot(reverse ? "kennedy_station" : "macdonnell_station").at;
+      let pos = { X, Y };
+      for (const s of reverse ? [...route].reverse() : route) {
+        const end = reverse ? s.a : s.b;
+        const count = Math.ceil(s.length / 0.12);
+        const dx = (end.x - pos.X) / count,
+          dy = (end.y - pos.Y) / count;
+        for (let i = 0; i < count; i++) pos = slide(grid, pos, dx, dy);
+        expect(pos.X).toBeCloseTo(end.x, 4);
+        expect(pos.Y).toBeCloseTo(end.y, 4);
+        expect(streetHeight(pos.X, pos.Y)).toBeCloseTo(end.h, 3);
+      }
+      expect(tram.report(pos)?.state).toBe("board");
+    }
   });
 
   it("When a blocked point is checked, Then no student can stand there", () => {
