@@ -71,7 +71,7 @@ it("starts at the gate, moves to a selected spot and releases the walk on exit",
     heightAt: () => 0,
     setEye: vi.fn(),
     tick: vi.fn(),
-    makeStudent: () => ({ hide, place: vi.fn(), pose: vi.fn() }),
+    makeStudent: () => ({ hide, place: vi.fn(), pose: vi.fn(), strides: { walk: 1.1, run: 2.6 } }),
   };
   await act(async () => {
     root.render(<WalkPage />);
