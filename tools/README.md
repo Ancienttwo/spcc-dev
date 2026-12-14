@@ -78,6 +78,13 @@ python -I tools/characters/rig_student.py -- <tripo.glb> data/build/scene/people
 | father    | 1.72 m | —          |
 | mother    | 1.60 m | 0.265      |
 
+For an already rigged Tripo export, keep its skin and set the root to the intended height in metres.
+Use an embedded base colour texture and put the file at `data/build/scene/people/spcc_mother.glb`
+for the mother, or use the corresponding name from the table. The loader accepts Blender suffixes
+such as `idle.001`. Students need all three actions and parents can use just an idle animation.
+Check the orientation, foot height and root movement in the walk after packing. The packer preserves
+the texture, so resize it before packing if the people group is over budget.
+
 The models are not in git: their terms of use have not been checked for a public repo yet. The pack step
 serves whatever is in `data/build/scene/people/` as `people/`; without it the walk draws the stand-in
 student from PR 5. The principal and the parents stand at the MacDonnell Road front gate.
