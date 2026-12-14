@@ -6,6 +6,7 @@
 # Usage: python3 -I build_kit.py <raw scene out dir> <terrain_ext out dir> <sheet dir>...
 import sys, os, json, struct, math, glob, zlib
 import numpy as np
+from PIL import Image, ImageDraw
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import gltfio
 import facade
@@ -107,7 +108,8 @@ widths = 4.6 + offset
 for k in indices: widths[k-10:k+11] = 6.6
 corridors = [(P, widths)]
 streets = json.load(open(os.path.join(os.path.dirname(__file__), '../../data/walk/streets.json')))
-for street in streets:
+park = json.load(open(os.path.join(os.path.dirname(__file__), '../../data/walk/park.json')))
+for street in streets + park['paths']:
     samples = []
     line = street['line']
     for a,b in zip(line,line[1:]):
@@ -121,6 +123,23 @@ for street in streets:
         cover = np.hypot(*np.ogrid[-3:4,-3:4]) <= street['width']/2+.65
         np.minimum(patch,c+H0-.15,out=patch,where=cover)
         gc[j-3:j+4,i-3:i+4][cover] = 5
+# Replace the modern solid conservatory with an accessible floor. Grade the
+# six play terraces and the basin before scattering trees.
+basin = Image.new('L', (GRID['cols'], GRID['rows']))
+ImageDraw.Draw(basin).polygon([(EC+a-GRID['E0'],GRID['N1']-NC-b) for a,b in park['lake']['shore']],fill=1)
+water = np.asarray(basin)>0
+h[water] = park['lake']['level'] + H0 - 1.6
+gc[water] = 6
+def grade(cx,cy,rx,ry,level):
+    i,j = int(EC+cx-GRID['E0']),int(GRID['N1']-NC-cy)
+    patch = np.s_[j-ry:j+ry+1,i-rx:i+rx+1]
+    h[patch] = level+H0-.12
+    gc[patch] = 5
+house = park['house']
+grade(house['x'],house['y'],house['width']//2+2,house['depth']//2+2,house['level'])
+play = park['play']
+for k in range(play['levels']):
+    grade(play['x']+8, play['y']+k*play['spacing'],7,play['spacing']//2,play['level']-k*play['rise'])
 gc.tofile(os.path.join(OUT, 'gc.u8'))
 (h - H0).astype('<f4').tofile(os.path.join(OUT, 'height.f32'))
 
@@ -133,6 +152,8 @@ school_prims = []
 flat_normals = lambda T: np.repeat(np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0]) / (np.linalg.norm(np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0]), axis=1, keepdims=True) + 1e-12), 3, 0)
 for m in inv:
     if m['cat'] == 'TERRAIN(TB)': continue
+    if m['id'] == 'B345201537101063C0': continue  # footprint intersects the northern play terrace
+    if m['id'] == 'B347501536501063C0': continue  # Forsgate Conservatory
     if m['id'] == 'I335371466005063C0': continue  # existing rail bed replaced by the continuous ribbon
     f = m['file']
     for W, I, C in gltfio.load(f):
@@ -224,6 +245,8 @@ for k in order:
     if np.min(np.hypot(TX - (E - EC), TY - (N - NC)) - offset) < R + 5.0: continue  # keep the tram corridor clear
     if -18 - R < E - EC < 5 + R and -8 - R < N - NC < 14 + R: continue  # the 1927 courtyard stays open (preview choice, not surveyed)
     if any(np.min(np.hypot(path[:,0]-(E-EC),path[:,2]+(N-NC))) < R+2 for path,_ in corridors[1:]): continue
+    if abs(E-EC-house['x']) < house['width']/2+R and abs(N-NC-house['y']) < house['depth']/2+R: continue
+    if abs(E-EC-play['x']-8)<8+R and play['y']-6-R<N-NC<play['y']+play['levels']*play['spacing']+R: continue
     trees.append({'species': sp, 'site': [round(E - EC, 1), round(N - NC, 1)], 'size': {'H': round(H, 1), 'R': round(R, 1)}})
 json.dump({'trees': trees}, open(os.path.join(OUT, 'params_trees.json'), 'w'))
 json.dump([{'file': 'glb/%s.glb' % n, 't': [0, 0, 0], 'name': n} for n in ('spcc_school', 'spcc_city_near', 'spcc_city_far', 'spcc_infra', 'spcc_tram')], open(os.path.join(OUT, 'buildings.json'), 'w'), indent=1)

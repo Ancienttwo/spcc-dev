@@ -74,15 +74,15 @@
   },
   {
    "id": "aviary",
-   "zh": "鳥園旁",
-   "en": "By the aviary",
+   "zh": "尤德觀鳥園",
+   "en": "Edward Youde Aviary",
    "at": [
-    228,
-    118
+    243,
+    123
    ],
    "face": [
-    1,
-    0
+    13,
+    5
    ]
   },
   {
@@ -96,6 +96,58 @@
    "face": [
     0,
     -1
+   ]
+  },
+  {
+   "id": "lake",
+   "zh": "人工湖",
+   "en": "Artificial lake",
+   "at": [
+    367,
+    250
+   ],
+   "face": [
+    20,
+    -14
+   ]
+  },
+  {
+   "id": "waterfall",
+   "zh": "瀑布",
+   "en": "Waterfall",
+   "at": [
+    383,
+    214.5
+   ],
+   "face": [
+    2,
+    11
+   ]
+  },
+  {
+   "id": "conservatory",
+   "zh": "霍士傑溫室",
+   "en": "Forsgate Conservatory",
+   "at": [
+    410,
+    177
+   ],
+   "face": [
+    1,
+    0
+   ]
+  },
+  {
+   "id": "playground",
+   "zh": "兒童遊樂場",
+   "en": "Playground",
+   "at": [
+    208,
+    122
+   ],
+   "face": [
+    1,
+    0.23
    ]
   },
   {

@@ -116,7 +116,8 @@ def build(scene, walk_dir):
     streets = json.load(open(os.path.join(walk_dir, 'streets.json')))
     stations = json.load(open(os.path.join(walk_dir, '../tram.json')))
     decks = []
-    for street in streets:
+    park = json.load(open(os.path.join(walk_dir,'park.json')))
+    for street in streets + park['paths']:
         line = [p[:2] for p in street['line']]
         decks.append(dict(line=line, half_width=street['width']/2-.25))
         for key, end, neighbour in [('stationStart',0,1), ('stationEnd',-1,-2)]:
@@ -146,7 +147,24 @@ def build(scene, walk_dir):
     fenced = next(street for street in streets if street['name']=='Tramway Path')
     railing = near_line([p[:2] for p in fenced['line']], X, Y, fenced['width']/2+.6)
     ok &= ~railing | (np.hypot(X-gate[0],Y-gate[1]) < 2.8)
+    house, play = park['house'], park['play']
+    # Only the central aisle crosses the planted bays. Keep the player on
+    # the elevated boardwalk above the aviary valley.
+    ok &= ~((abs(X-house['x'])<=house['width']/2+.5)&(abs(Y-house['y'])<=house['depth']/2+.5))
+    ok &= ~inside(park['lake']['shore'], X,Y)
+    for path in park['paths']:
+        if path['name']=='Lakeside': continue
+        line = [p[:2] for p in path['line']]
+        if path['name']=='Valley entrance': line=line[1:]
+        ok &= ~near_line(line,X,Y,path['width']/2+1)
+    ok &= ~((X>=play['x']) & (X<=play['x']+15) & (Y>play['y']-5) &
+            (Y<play['y']+(play['levels']-1)*play['spacing']+5))
     ok |= deck_cells
+    for k in range(play['levels']):
+        row = play['y']+play['spacing']*k
+        ok |= (X>=play['x']+1.5) & (X<=play['x']+14) & (abs(Y-row)<3.9)
+        ok |= (X>=play['x']) & (X<=play['x']+2) & (abs(Y-row)<=1)
+        ok &= ~((X>play['x']+4) & (X<play['x']+13) & (abs(Y-row)<2.6))
     ok &= ~trunk_mask(trees, X, Y, (x0, x1, y0, y1))
     walk = np.zeros_like(ok)
     for s in spots['spots']:

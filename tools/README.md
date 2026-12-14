@@ -60,6 +60,18 @@ The indoor follow camera, stairs and furnishings use those plans directly. Main 
 East G/F–6/F use the storey intervals from `pre2008.py`. Room assignments, the bridges,
 the sports facilities and their placement are invented. No additional GLB build is needed.
 
+## Hong Kong Park
+
+`data/walk/park.json` locates the lake, terraces, conservatory and paths in site coordinates.
+The scene builder grades the basin and terraces, clears corridors and replaces the solid
+conservatory shell. The walk grid and rendered surfaces use the same profiles. The
+[park layout](https://hkp.lcsd.gov.hk/en/visit) and [district plan, page 3](https://www.districtcouncils.gov.hk/central/doc/2024_2027/sc/committee_meetings_doc/ttc/30043/20250925_TTC_Paper_41_2025.pdf#page=3)
+inform the placement. The reconstruction uses the [aviary's four arches](https://www.halvorsen-architects.co.uk/youde-aviary-hong-kong/),
+[three planting zones](https://hkp.lcsd.gov.hk/en/facilities/conservatory) and
+[six play levels](https://hkp.lcsd.gov.hk/en/facilities/children-playground).
+The playground location, deck elevations and equipment are estimates. The landscape is
+not an archival survey of the pre-2008 park.
+
 ## People
 
 The two students, the principal and two parents are Tripo models made from drawn references (no school

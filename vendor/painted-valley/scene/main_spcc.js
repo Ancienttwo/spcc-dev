@@ -15,6 +15,7 @@ import { culmFragment, growBamboo, growColumn, growLotus, growTiered, growWillow
 import { createRiver } from './water.js';
 import { addFootprint, heightAt, paint, setZones, START, zoneAt } from './world.js';
 import { interiorView } from './interior.js';
+import { hongKongPark } from './park.js';
 import { peakTram } from './peakTram.js';
 import { addPortico } from './portico.js';
 import { addTreeLod } from './treeLod.js';
@@ -217,6 +218,7 @@ const buildingFragment = /* glsl */ `
 ${COMMON}
 uniform vec3 uBase;
 uniform int uFinish;
+uniform float uParkTime;
 uniform float uInk;
 uniform float uHasMap;
 uniform sampler2D tBase;
@@ -291,6 +293,18 @@ void main() {
     float contrast = (.34 + .66 * hash12(floor(grid))) * (1. - smoothstep(150., 380., distance(vWorld, uCamPos)));
     col = mix(col, vec3(.58, .655, .71), .71) - vec3(.098, .084, .075) * pane * contrast;
   }
+  if (uFinish == 6) {
+    vec2 q = vWorld.xz * vec2(.23,1.42);
+    float r = texture(tNoise,q*.054 + uParkTime*vec2(.007,.018)).g;
+    float wave = sin(q.y*4.6+9.*r+uParkTime*1.7+sin(q.x*3.2));
+    float glint = smoothstep(.84,.99,wave)*smoothstep(.45,.79,r);
+    float fresnel = pow(1.-abs(normalize(uCamPos-vWorld).y),3.);
+    col = mix(col*(.69+.58*r),uSkyColor*.68,.47*fresnel)+vec3(.34,.42,.38)*glint;
+  }
+  if (uFinish == 7) {
+    float streak = texture(tNoise,vec2(vWorld.x*.42,vWorld.y*.045+uParkTime*.16)).g;
+    col=mix(col,vec3(.92,.98,1.),smoothstep(.38,.74,streak));
+  }
   if (uFinish == 5) { // glazed bays
     vec2 gf = vec2(abs(N.z) > .5 ? vWorld.x : vWorld.z, vWorld.y - 7.4);
     vec2 g = abs(fract(gf / vec2(.85, 1.55)) - .5);
@@ -325,7 +339,10 @@ const sunMap = {
 const SUN_LAYER = 1;
 const shadeTint = new THREE.Vector3(1, 1, 1);
 const litGain = { value: 1 };
+const parkTime = { value: 0 };
 function finishFor(name, index) {
+  if (name === 'park_lake') return 6;
+  if (name === 'park_falls') return 7;
   const building = list[index]?.name;
   if (building === 'spcc_city_near' || building === 'spcc_city_far') return 4;
   if (building === 'spcc_school' && name === 'm_wall_red') return 1;
@@ -349,6 +366,7 @@ function celFor(src, building, skinned = false) {
     uniforms: {
       ...field.uniforms,
       uBase: { value: new THREE.Vector3(c.r, c.g, c.b) },
+      uParkTime: parkTime,
       uFinish: { value: finishFor(name, building) },
       uInk: { value: (INK[name] ?? 0.11) + (building % 2) * 0.012 },
       uHasMap: { value: src.map ? 1 : 0 },
@@ -400,6 +418,7 @@ say('正在繪製校舍和樹木…', 'Drawing the campus and trees…');
 await Promise.all(list.map((b, i) => addGlb(loaded[i], b.t, i)));
 if (list.some((b) => b.name === 'spcc_school')) addPortico(site, celFor, shadowCasters, SUN_LAYER);
 const tramLine = await (await fetch(base + 'tram.json')).json();
+const animatePark = hongKongPark(site, celFor);
 const setTram = peakTram(site, celFor, tramLine, setEye, canvas);
 setTram({ from: 0, to: 0, progress: 1, view: null });
 mark('buildings');
@@ -814,6 +833,8 @@ function tick(dt) {
   indoors.leave();
   for (const mixer of mixers) mixer.update(dt);
   place();
+  parkTime.value += dt;
+  animatePark(dt,camera);
   field.update(dt, camera);
   frame.update(dt, camera);
   sky.update(dt, camera);

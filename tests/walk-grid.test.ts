@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { type WalkGrid as Grid, loadWalk, WalkGrid, type WalkHeader } from "../src/walk/grid";
 
 import { slide } from "../src/walk/move";
-import { sections, streetHeight } from "../src/walk/streets";
+import { parkSections, sections, streetHeight } from "../src/walk/streets";
 import { Tram } from "../src/walk/tram";
 
 type Check = { at: [number, number]; why: string; joins?: string };
@@ -59,6 +59,10 @@ describe("Given the walk grid kept in the repo", () => {
       "road",
       "aviary",
       "park_top",
+      "lake",
+      "waterfall",
+      "playground",
+      "conservatory",
     ])
       expect(fromGate[grid.cellAt(...grid.spot(id).at)], id).toBe(1);
   });
@@ -85,6 +89,20 @@ describe("Given the walk grid kept in the repo", () => {
       }
       expect(tram.report(pos)?.state).toBe("board");
     }
+  });
+
+  it("walks every park path without crossing the lake, planted beds or play equipment", () => {
+    for (const { a, b, length } of parkSections) {
+      const n = Math.ceil(length / 0.12);
+      let pos = { X: a.x, Y: a.y };
+      for (let i = 0; i < n; i++) pos = slide(grid, pos, (b.x - a.x) / n, (b.y - a.y) / n);
+      expect(pos.X).toBeCloseTo(b.x, 4);
+      expect(pos.Y).toBeCloseTo(b.y, 4);
+      expect(streetHeight(pos.X, pos.Y)).toBeCloseTo(b.h, 3);
+    }
+    expect(grid.walkable(390, 235)).toBe(false);
+    expect(grid.walkable(430, 184)).toBe(false);
+    expect(grid.walkable(214, 122)).toBe(false);
   });
 
   it("When a blocked point is checked, Then no student can stand there", () => {

@@ -156,7 +156,7 @@ export class Walk {
     this.pos = { X: s.at[0], Y: s.at[1] };
     this.facing = headingOf({ X: s.face[0], Y: s.face[1] });
     this.velocity = { X: 0, Y: 0 };
-    this.orbit.pitch = 0.28;
+    this.orbit.pitch = id === "waterfall" || id === "aviary" ? 0.1 : 0.28;
     this.orbit.arrival = id === "front_gate" ? 1 : 0;
     this.orbit.heading = this.facing + this.orbit.arrival * 0.17;
     this.facing = this.orbit.heading;
