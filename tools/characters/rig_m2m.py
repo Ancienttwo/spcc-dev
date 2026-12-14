@@ -3,13 +3,13 @@
     python -I rig_m2m.py -- <in.glb> <out.glb> <height_m> <skirt_hem|none> <m2m_human_dir> --clips=idle-a,walk-female,run-female [--texture=2048]
 
 <m2m_human_dir> holds skeleton.glb and animations/ (vendor/mesh2motion/human). --clips names the idle, walk and
-run clips in that order. skirt_hem is the hem height as a share of body height: skirt vertices above it follow
-the hips by half and the thighs by a smooth left-right share, so a skirt doesn't split when the thighs swing.
+run clips in that order. skirt_hem is a cut below the skirt edge as a fraction of body height.
+Separate the fabric from the legs by connectivity and bake four skirt bones around the moving knees.
 
 The 66-joint Mesh2Motion skeleton is first posed so its limbs point where this mesh's limbs are (A-pose arms),
 that pose becomes the reference. The new rig copies the reference bone orientations exactly, with joints moved
-to this body's proportions, so each clip frame is copied as world rotations bone by bone; root and pelvis
-moves are scaled by leg length. Skin weights come from distance to each bone.
+to this body's proportions. Scale root and pelvis motion by leg length, soften the highest steps and
+blend knee weights along the leg. The upper body uses bone distances.
 
 Walk and run are turned so the left foot lands a quarter of the way into each cycle, and the metres one cycle
 covers (two steps, from the planted foot's speed, scaled by leg length) are written to the glb's scene extras as
@@ -17,6 +17,7 @@ walk_stride and run_stride. The walk page moves the cycle on by the distance wal
 """
 import math, os, sys
 import bpy
+import bmesh
 import numpy as np
 from mathutils import Matrix, Vector
 
@@ -69,6 +70,11 @@ def targets(src, mesh, h):
     feet = v[(v[:, 2] < 0.04 * h) & (v[:, 0] > 0)]
     toe_y = feet[:, 1].min()
     T, s = {}, h / SRC_H
+    # The upper shin is visible below all three hems. Its centre sits behind the kneecap.
+    shin = v[(v[:, 2] > h * .215) & (v[:, 2] < h * .245)]
+    ankle = v[(v[:, 2] > h * .085) & (v[:, 2] < h * .115)]
+    knee_y = 0.65 * (shin[:, 1].min() + shin[:, 1].max()) / 2
+    ankle_y = (ankle[:, 1].min() + ankle[:, 1].max()) / 2
     for b in src.data.bones:
         p = b.head_local
         T[b.name] = Vector((p.x * s, p.y * s, zmap(p.z / SRC_H) * h))
@@ -77,8 +83,8 @@ def targets(src, mesh, h):
         tp = Vector((abs(tip.x) * sg, tip.y, tip.z))
         T[f"upperarm_{k}"], T[f"lowerarm_{k}"], T[f"hand_{k}"], T[f"@tip_{k}"] = sh, sh.lerp(tp, 0.44), sh.lerp(tp, 0.82), tp
         T[f"thigh_{k}"] = Vector((0.055 * h * sg, 0, 0.55 * h))
-        T[f"calf_{k}"] = Vector((0.06 * h * sg, 0, 0.29 * h))
-        ank = Vector((0.065 * h * sg, 0, 0.075 * h))
+        T[f"calf_{k}"] = Vector((0.06 * h * sg, knee_y, 0.29 * h))
+        ank = Vector((0.065 * h * sg, ankle_y, 0.075 * h))
         T[f"foot_{k}"] = ank
         sa, sb, sl = (src.data.bones[f"{n}_{k}"].head_local for n in ("foot", "ball", "ball_leaf"))
         sf = (toe_y - ank.y) / (sl.y - sa.y)
@@ -137,6 +143,105 @@ def seg_dist(p, a, b):
     return np.linalg.norm(p - (a + t[:, None] * ab), axis=1)
 
 
+PANELS = ("skirt_fl", "skirt_fr", "skirt_bl", "skirt_br")
+
+
+def skirt_vertices(mesh, p, h, hem):
+    # Follow each connected surface below the waist. UV seams duplicate vertices in GLB.
+    _, ids = np.unique(p, axis=0, return_inverse=True)
+    ids = ids.reshape(-1)
+    links = [set() for _ in range(ids.max() + 1)]
+    for edge in mesh.data.edges:
+        i, j = edge.vertices
+        if max(p[i, 2], p[j, 2]) < 0.56 * h:
+            links[ids[i]].add(ids[j])
+            links[ids[j]].add(ids[i])
+
+    def flood(seeds):
+        seen = set(seeds)
+        stack = list(seen)
+        while stack:
+            new = links[stack.pop()] - seen
+            seen.update(new)
+            stack.extend(new)
+        return seen
+
+    legs = flood(ids[p[:, 2] < hem * h])
+    skirt = flood(set(ids[p[:, 2] < 0.34 * h]) - legs)
+    if not skirt:
+        raise ValueError("No separate skirt surface above the specified hem")
+    return np.isin(ids, list(skirt))
+
+
+def prepare_knees(mesh, h, hem):
+    # UV seams split rings of faces. Reconnect the knee region before correcting
+    # winding and adding a bend segment on the long low-poly trouser faces.
+    p = np.array([v.co for v in mesh.data.vertices])
+    keep = (np.abs(p[:, 0]) < 0.115 * h) & (p[:, 2] > 0.15 * h) & (p[:, 2] < 0.405 * h)
+    if hem is not None:
+        keep &= ~skirt_vertices(mesh, p, h, hem)
+    bm = bmesh.new()
+    bm.from_mesh(mesh.data)
+    verts = [v for v in bm.verts if keep[v.index]]
+    bmesh.ops.remove_doubles(bm, verts=verts, dist=1e-6)
+    region = {v for v in verts if v.is_valid}
+    faces = [f for f in bm.faces if all(v in region for v in f.verts)]
+    if any(e.is_manifold and not e.is_contiguous for v in region for e in v.link_edges):
+        bmesh.ops.recalc_face_normals(bm, faces=faces)
+    for f in faces:
+        f.smooth = True
+        for e in f.edges:
+            e.smooth = True
+    edges = [e for e in bm.edges if all(v in region for v in e.verts)
+             and abs(e.verts[0].co.z - e.verts[1].co.z) > 0.022 * h]
+    bmesh.ops.subdivide_edges(bm, edges=edges, cuts=1, use_grid_fill=True)
+    bm.normal_update()
+    smooth = [v.normal[:] for v in bm.verts]
+    bm.to_mesh(mesh.data)
+    bm.free()
+    mesh.data.update()
+    # Imported split normals refer to the old faces, including the inverted knee ring.
+    normals = [c.vector[:] for c in mesh.data.corner_normals]
+    for loop in mesh.data.loops:
+        v = mesh.data.vertices[loop.vertex_index].co
+        if abs(v.x) < 0.115 * h and 0.15 * h < v.z < 0.405 * h:
+            normals[loop.index] = smooth[loop.vertex_index]
+    mesh.data.normals_split_custom_set(normals)
+
+
+def add_panels(rig, T, h):
+    bpy.context.view_layer.objects.active = rig
+    bpy.ops.object.mode_set(mode="EDIT")
+    for name in PANELS:
+        b = rig.data.edit_bones.new(name)
+        b.head = T["thigh_l"].lerp(T["thigh_r"], 0.5)
+        b.tail = b.head + Vector((0, 0.1 * h, 0))
+        b.parent = rig.data.edit_bones["pelvis"]
+    bpy.ops.object.mode_set(mode="OBJECT")
+
+
+def skirt_pose(pose, rest):
+    # Express the swing relative to the pelvis so a turn rotates the entire garment.
+    hip = pose["pelvis"] @ rest["pelvis"].inverted()
+    inv = hip.inverted()
+    pivot = rest[PANELS[0]].translation
+    length = (rest["calf_l"].translation - rest["thigh_l"].translation).length
+    knees = [inv @ pose["calf_" + side].translation - pivot for side in "lr"]
+    angles = [math.atan2(k.y, -k.z) for k in knees]
+    # A trailing calf can reach the back hem while the knee is still forward.
+    calves = [knee.lerp(inv @ pose["foot_" + side].translation - pivot, 0.42)
+              for side, knee in zip("lr", knees)]
+    front = min(0, *angles)
+    back = max(0, *angles, *(math.atan2(c.y, -c.z) for c in calves))
+    spread = max(max(abs(k.x) for k in knees) - length * 0.25, 0)
+    for name, angle in zip(PANELS, (front, front, back, back)):
+        sign = 1 if name.endswith("l") else -1
+        direction = -1 if name.startswith("skirt_f") else 1
+        flare = sign * (0.05 + spread / length)
+        turn = Matrix.Rotation(angle * 0.86 + 0.08 * direction, 4, "X") @ Matrix.Rotation(-flare, 4, "Y")
+        pose[name] = hip @ Matrix.Translation(pivot) @ turn
+
+
 def skin(mesh, rig, T, h, hem):
     p = np.array([v.co for v in mesh.data.vertices])
     seg = {n: (np.array(T[n]), np.array(T[AIM[n]])) for n in DEFORM}
@@ -155,21 +260,56 @@ def skin(mesh, rig, T, h, hem):
     rows = np.arange(len(p))[:, None]
     W[rows, keep] = w[rows, keep]
     W /= W.sum(axis=1, keepdims=True)
-    if hem is not None:  # a skirt sways as one piece: half on the pelvis, the rest shared by the thighs across x
-        z, x = p[:, 2] / h, p[:, 0] / h
-        legs = [i for i, n in enumerate(DEFORM) if n.startswith(("thigh", "calf"))]
-        sk = (z > hem) & (z < 0.56) & (W[:, legs].sum(axis=1) > 0.05)
-        lw = W[sk][:, legs].sum(axis=1)
-        left = np.clip(0.5 + x[sk] / 0.2, 0, 1)
-        W[np.ix_(sk, legs)] = 0
-        W[sk, DEFORM.index("thigh_l")] = lw * left * 0.5
-        W[sk, DEFORM.index("thigh_r")] = lw * (1 - left) * 0.5
-        W[sk, DEFORM.index("pelvis")] += lw * 0.5
-    groups = {n: mesh.vertex_groups.new(name=n) for n in DEFORM}
+    x, z = p[:, 0] / h, p[:, 2] / h
+    for side, sign in (("l", 1), ("r", -1)):
+        # A shoe never follows the opposite foot, even at the inner edge of a heel.
+        shoe = (x * sign > 0) & (z < 0.14)
+        W[np.ix_(shoe, [i for i, n in enumerate(DEFORM) if not n.endswith("_" + side)])] = 0
+        W[shoe] /= W[shoe].sum(axis=1, keepdims=True)
+        leg = (x * sign > 0) & (np.abs(x) < 0.12) & (z >= 0.14) & (z < 0.41)
+        thigh = np.clip(0.5 + (z[leg] - T["calf_" + side].z / h) / 0.15, 0, 1)
+        thigh = thigh * thigh * (3 - 2 * thigh)
+        W[leg] = 0
+        W[leg, DEFORM.index("thigh_" + side)] = thigh
+        W[leg, DEFORM.index("calf_" + side)] = 1 - thigh
+    names = DEFORM
+    if hem is not None:
+        add_panels(rig, T, h)
+        names = DEFORM + list(PANELS)
+        W = np.pad(W, ((0, 0), (0, len(PANELS))))
+        sk = skirt_vertices(mesh, p, h, hem)
+        # Blend the covered part of the legs into the hips where the waist constrains the fabric.
+        under = ~sk & (np.abs(x) < 0.11) & (z > 0.36) & (z < 0.55)
+        t = np.clip((z[under] - 0.36) / 0.15, 0, 1)
+        W[under] *= 1 - t[:, None]
+        W[under, DEFORM.index("pelvis")] += t
+        x, y, z = (p[sk] / h).T
+        front = np.clip(0.5 - (y + 0.007) / 0.072, 0, 1)
+        left = np.clip(0.5 + x / 0.15, 0, 1)
+        drop = np.clip((0.56 - z) / 0.15, 0, 1)
+        W[sk] = 0
+        W[sk, DEFORM.index("pelvis")] = 1 - drop
+        W[sk, -4:] = drop[:, None] * np.stack((front * left, front * (1-left), (1-front) * left, (1-front) * (1-left)), axis=1)
+    groups = {n: mesh.vertex_groups.new(name=n) for n in names}
     for vi, bi in zip(*np.nonzero(W > 0.02)):
-        groups[DEFORM[bi]].add([int(vi)], float(W[vi, bi]), "REPLACE")
+        groups[names[bi]].add([int(vi)], float(W[vi, bi]), "REPLACE")
     mesh.parent = rig
     mesh.modifiers.new("rig", "ARMATURE").object = rig
+
+
+def clip_rotation(matrix, bone, clip):
+    rot = matrix.to_3x3().to_4x4()
+    if clip == "idle" or not bone.startswith(("thigh_", "calf_")):
+        return rot
+    # Ease only the high knee lift and heel kick, keeping the support leg's motion.
+    axis = rot.to_3x3() @ Vector((0, 1, 0))
+    swing = math.atan2(axis.y, -axis.z)
+    if bone.startswith("thigh_"):
+        limit, gain = (0.48, 0.45) if clip == "walk" else (0.55, 0.72)
+        correction = max(0, -limit - swing) * gain
+    else:
+        correction = min(0, 0.9 - swing) * 0.7
+    return Matrix.Rotation(correction, 4, "X") @ rot
 
 
 def bake(src, rig, act, name, k, shift=0):
@@ -192,6 +332,8 @@ def bake(src, rig, act, name, k, shift=0):
         bpy.context.scene.frame_set(f)
         pose = {}
         for b in rig.data.bones:
+            if b.name in PANELS:
+                continue
             sp = src.pose.bones[b.name].matrix
             if b.parent is None or b.name == "pelvis":
                 par = pose[b.parent.name] @ rest[b.parent.name].inverted() if b.parent else Matrix()
@@ -201,7 +343,11 @@ def bake(src, rig, act, name, k, shift=0):
                     head = chained + (sp.translation - (src.pose.bones["root"].matrix @ srest["root"].inverted() @ srest[b.name]).translation) * k
             else:
                 head = (pose[b.parent.name] @ rest[b.parent.name].inverted() @ rest[b.name]).translation
-            pose[b.name] = Matrix.Translation(head) @ sp.to_3x3().to_4x4()
+            rot = clip_rotation(sp, b.name, name)
+            pose[b.name] = Matrix.Translation(head) @ rot
+        if PANELS[0] in rest:
+            skirt_pose(pose, rest)
+        for b in rig.data.bones:
             pr = (rest[b.parent.name] @ pose[b.parent.name].inverted()) if b.parent else Matrix()
             basis = rest[b.name].inverted() @ pr @ pose[b.name]
             pb = rig.pose.bones[b.name]
@@ -280,6 +426,7 @@ def main():
     for pb in src.pose.bones:  # back to rest; clips set their own pose
         pb.matrix_basis = Matrix()
     rig = build(src, ref, T)
+    prepare_knees(mesh, h, hem)
     skin(mesh, rig, T, h, hem)
     sl = src.data.bones["thigh_l"].head_local.z - src.data.bones["foot_l"].head_local.z
     k = (T["thigh_l"].z - T["foot_l"].z) / sl
