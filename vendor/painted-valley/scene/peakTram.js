@@ -1,6 +1,6 @@
 import * as T from 'three';
-import { assembly,badge,placard } from './scenery.js';
-import { sections } from '../../../src/walk/streets.ts';
+import { assembly, badge, placard } from './scenery.js';
+import { sections, flight, hasRailing } from '../../../src/walk/streets.ts';
 import { stops } from '../../../src/walk/tram.ts';
 
 const colors = {
@@ -31,7 +31,7 @@ function frame(a, b) {
 // Both saloons face uphill (+Z). Only the driving ends are mirrored.
 function carriage(celFor, end) {
   const car = new T.Group(),
-    { box, put, finish } = assembly(car, celFor,colors,'tram_');
+    { box, put, finish } = assembly(car, celFor, colors, 'tram_');
   box('iron', 0, 0.54, 0, 2.18, 0.36, 9.8);
   box('lower', 0, 0.8, 0, 2.53, 0.23, 10);
   box('steel', 0, 0.929, 0, 2.4, 0.04, 9.96);
@@ -116,14 +116,16 @@ function carriage(celFor, end) {
 
 // Local -Z points along the pavement. Keep posts vertical on the steep flights.
 function streets(site, celFor, { box, put }) {
-  for (const { a, b, dx, dy, width, length, steps, name, index, station } of sections) {
+  for (const section of sections) {
+    const { a, b, dx, dy, width, length, steps, name, index, station } = flight(section);
+    const ax = section.a.x,
+      bx = section.b.x;
     const m = new T.Matrix4()
       .makeBasis(v(dy, 0, dx), v(0, 1, 0), v(-dx, 0, dy))
       .setPosition(a.x, a.h, 140 - a.y);
     const slope = (b.h - a.h) / length;
-    const edge = width / 2 - 0.08;
-    const road = name === 'Kennedy Road' && a.x >= 20;
-    const junction = a.x === 4 && a.y === 86;
+    const edge = width / 2 - 0.1;
+    const road = name === 'Kennedy Road' && ax >= 20;
     function beam(color, x, y, start, end, w, h) {
       const mid = (start + end) / 2;
       const g = new T.BoxGeometry(w, h, (end - start) * Math.hypot(1, slope))
@@ -143,7 +145,6 @@ function streets(site, celFor, { box, put }) {
         beam(k % 2 ? 'granite' : 'paving', 0, -0.184, k * tread, (k + 1) * tread - 0.005, width, 0.36);
       }
     }
-    // Small landings close the outside wedges at bends and the fork.
     if (station) {
       const begin = index === 0;
       const end = begin ? 0 : -length;
@@ -154,34 +155,30 @@ function streets(site, celFor, { box, put }) {
         box('green', side * edge, 0.45, end + outward * 1.62, 0.093, 1.12, 0.094, m);
         box('gold', side * edge, -0.002, end, 0.115, 0.019, 3.35, m);
       }
-    } else if (index || name === 'Kennedy Road') {
-      const landing = new T.CylinderGeometry(width / 2, width / 2, 0.33, 16);
-      landing.scale(1, 1, junction ? 0.44 : 0.15);
-      put('granite', landing.translate(0, -0.19, 0).applyMatrix4(m));
     }
     if (road) {
-      beam('asphalt', width / 2 + 3.2, -0.24, 0, length, 6.4, 0.32);
-      for (const x of [width / 2 + 0.16, width / 2 + 0.32]) beam('gold', x, -0.068, 0, length, 0.075, 0.012);
+      beam('asphalt', width / 2 + 3.2, -0.24, -section.inset, length + section.outset, 6.4, 0.32);
+      for (const x of [width / 2 + 0.16, width / 2 + 0.32])
+        beam('gold', x, -0.068, -section.inset, length + section.outset, 0.075, 0.012);
       for (let d = 0; d < length - 2; d += 4) beam('ivory', width / 2 + 3.2, -0.064, d, d + 1.9, 0.103, 0.012);
     }
     for (const side of [-1, 1]) {
       const x = side * edge;
-      const start = junction ? 2.5 : 0,
-        finish = b.x === 4 ? length - 1.7 : length;
-      const gate = name === 'Tramway Path' && (a.x === -41 || b.x === -41);
-      const lo = gate && side === 1 && a.x === -41 ? 2.3 : start;
-      const hi = gate && side === 1 && b.x === -41 ? length - 2.3 : finish;
-      if ((road || station) && side === -1) continue;
+      const openA = !hasRailing(section, side, true),
+        openB = !hasRailing(section, side, false);
+      if (openA && openB) continue;
+      const lo = openA ? 1.4 : 0,
+        hi = openB ? length - 1.4 : length;
       const spans = Math.ceil((hi - lo) / 1.55);
       for (let k = 0; k <= spans; k++) {
         const d = lo + ((hi - lo) * k) / spans;
         box('green', x, 0.44 + slope * d, -d, 0.064, 1.2, 0.064, m);
         box('steel', x, 0.09 + slope * d, -d, 0.114, 0.21, 0.114, m);
       }
-      for (const y of [0.33, 0.64, 1.04]) beam('green', x, y, lo, hi, 0.065, 0.065);
+      for (const y of [0.31, 0.64, 1.08]) beam('green', x, y, lo, hi, 0.065, 0.065);
       beam('steel', x, -0.12, lo, hi, 0.16, 0.28);
     }
-    if (a.x !== -4 && a.x !== 4 && a.x !== -6) {
+    if (ax !== -4 && ax !== 4 && ax !== -6) {
       box('steel', 0, -3.78, -0.22, 0.51, 7.2, 0.5, m);
       box('steel', 0, -0.44, -0.22, width - 0.13, 0.25, 0.52, m);
     }
@@ -222,14 +219,14 @@ function streets(site, celFor, { box, put }) {
     }
     if (name === 'Tramway Path') {
       if (station) sign('麥當勞道站', 'MACDONNELL ROAD', -0.93, 1, -1);
-      if (b.x === -41) sign('↑ 麥當勞道站', 'MACDONNELL ROAD', length - 5, 1, -1);
-      if (a.x === -41) sign('↑ 纜車徑', 'TRAMWAY PATH', 5, 1, 1);
-      if (a.x === -14) sign('↑ 堅尼地道站', 'KENNEDY ROAD', length - 1, 1, 1);
-      if (a.x === -4) sign('香港公園 ↗', 'HONG KONG PARK', length - 2, 1, 1);
+      if (bx === -41) sign('↑ 麥當勞道站', 'MACDONNELL ROAD', length - 5, 1, -1);
+      if (ax === -41) sign('↑ 纜車徑', 'TRAMWAY PATH', 5, 1, 1);
+      if (ax === -14) sign('↑ 堅尼地道站', 'KENNEDY ROAD', length - 1, 1, 1);
+      if (ax === -4) sign('香港公園 ↗', 'HONG KONG PARK', length - 2, 1, 1);
     } else if (name === 'Kennedy Road station') {
       if (index === 0) sign('↑ 堅尼地道站', 'KENNEDY ROAD', 4, -1, 1);
       else if (station) sign('堅尼地道站', 'KENNEDY ROAD', length + 0.94, 1, 1);
-    } else if (a.x === 20 || a.x === 100) {
+    } else if (ax === 20 || ax === 100) {
       sign('堅尼地道', 'KENNEDY ROAD', 8, 1, -1);
       sign('香港公園 →', 'HONG KONG PARK', 3, 1, 1);
     }
@@ -242,7 +239,7 @@ export function peakTram(site, celFor, { points, platforms, offset }, setEye, ca
   for (let i = 1; i < line.length; i++) distances.push(distances[i - 1] + line[i].distanceTo(line[i - 1]));
   const stations = platforms.map((i) => distances[i]);
   const sum = stations[0] + stations.at(-1);
-  const infrastructure = assembly(site, celFor,colors,'tram_');
+  const infrastructure = assembly(site, celFor, colors, 'tram_');
   streets(site, celFor, infrastructure);
   const { box, finish } = infrastructure;
   const lanes = [1, -1].map((side) =>

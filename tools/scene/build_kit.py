@@ -12,6 +12,7 @@ import gltfio
 import facade
 import pre2008
 import rail_cut
+import landings
 OUT, KIT, SHEETS = sys.argv[1], sys.argv[2], sys.argv[3:]
 EC, NC, H0 = 834315.0, 815195.0, 62.0
 NEAR_R = 450.0  # metres from the school; covers the campus, the tram and 香港公园
@@ -109,11 +110,24 @@ for k in indices: widths[k-10:k+11] = 6.6
 corridors = [(P, widths)]
 streets = json.load(open(os.path.join(os.path.dirname(__file__), '../../data/walk/streets.json')))
 park = json.load(open(os.path.join(os.path.dirname(__file__), '../../data/walk/park.json')))
+radii = landings.plan(streets+park['paths'])
+for (a,b,c),radius in radii.items():
+    i,j = round(EC+a-GRID['E0']),round(GRID['N1']-NC-b)
+    patch = h[j-6:j+7,i-6:i+7]
+    cover = np.hypot(*np.ogrid[-6:7,-6:7]) < radius+.8
+    np.minimum(patch,c+H0-.18,out=patch,where=cover)
+    gc[j-6:j+7,i-6:i+7][cover] = 5
 for street in streets + park['paths']:
     samples = []
     line = street['line']
     for a,b in zip(line,line[1:]):
-        samples.extend(np.linspace(a,b,math.ceil(math.dist(a,b)/1.5),endpoint=False))
+        length = math.dist(a[:2],b[:2])
+        start = landings.setback(radii,a,street['width'])
+        end = length-landings.setback(radii,b,street['width'])
+        if end<=start: raise ValueError('Overlapping landings on '+street['name'])
+        points = np.linspace(a,b,math.ceil(length/1.5),endpoint=False)
+        points[:,2] = np.interp(np.linalg.norm(points[:,:2]-a[:2],axis=1),[start,end],[a[2],b[2]])
+        samples.extend(points)
     path = np.array(samples+[line[-1]])[:,[0,2,1]]
     path[:,2] *= -1
     corridors.append((path,np.full(len(path),street['width']/2+.65)))

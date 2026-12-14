@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { type WalkGrid as Grid, loadWalk, WalkGrid, type WalkHeader } from "../src/walk/grid";
 
 import { slide } from "../src/walk/move";
-import { parkSections, sections, streetHeight } from "../src/walk/streets";
+import { flight, landings, parkSections, sections, streetHeight } from "../src/walk/streets";
 import { Tram } from "../src/walk/tram";
 
 type Check = { at: [number, number]; why: string; joins?: string };
@@ -103,6 +103,33 @@ describe("Given the walk grid kept in the repo", () => {
     expect(grid.walkable(390, 235)).toBe(false);
     expect(grid.walkable(430, 184)).toBe(false);
     expect(grid.walkable(214, 122)).toBe(false);
+  });
+
+  it("leaves a level landing between flights with non-overlapping openings", () => {
+    for (const node of landings) {
+      let last = -Infinity;
+      for (const [index, m] of node.mouths.entries()) {
+        const path = flight(m.section);
+        const edge = m.start ? path.a : path.b;
+        expect(streetHeight(edge.x, edge.y)).toBeCloseTo(node.h, 4);
+        const spread = Math.atan2(m.half, m.trim);
+        if (index === 0) {
+          const final = node.mouths.at(-1);
+          if (!final) throw new Error("Empty junction");
+          last = final.angle + Math.atan2(final.half, final.trim) - Math.PI * 2;
+        }
+        expect(m.angle - spread).toBeGreaterThan(last);
+        last = m.angle + spread;
+      }
+    }
+  });
+
+  it("only opens the playground fence on the stair landing and keeps the far edge closed", () => {
+    for (let y = 122; y <= 172; y += 10) {
+      expect(grid.walkable(207.5, y + 0.5)).toBe(true);
+      expect(grid.walkable(207.5, y - 1)).toBe(false);
+      expect(grid.walkable(220.5, y)).toBe(false);
+    }
   });
 
   it("When a blocked point is checked, Then no student can stand there", () => {

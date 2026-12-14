@@ -64,7 +64,10 @@ the sports facilities and their placement are invented. No additional GLB build 
 
 `data/walk/park.json` locates the lake, terraces, conservatory and paths in site coordinates.
 The scene builder grades the basin and terraces, clears corridors and replaces the solid
-conservatory shell. The walk grid and rendered surfaces use the same profiles. The
+conservatory shell. The walk grid and rendered surfaces use the same profiles.
+`scene/landings.py` sizes a level landing wherever two or more sections meet. The terrain
+builder uses its setbacks, and the walk grid records the radii for the renderer and player.
+Rebuild both outputs when changing a path's width, endpoints or elevation. The
 [park layout](https://hkp.lcsd.gov.hk/en/visit) and [district plan, page 3](https://www.districtcouncils.gov.hk/central/doc/2024_2027/sc/committee_meetings_doc/ttc/30043/20250925_TTC_Paper_41_2025.pdf#page=3)
 inform the placement. The reconstruction uses the [aviary's four arches](https://www.halvorsen-architects.co.uk/youde-aviary-hong-kong/),
 [three planting zones](https://hkp.lcsd.gov.hk/en/facilities/conservatory) and

@@ -1,6 +1,6 @@
 import * as T from 'three';
 import park from '../../../data/walk/park.json';
-import { parkSections } from '../../../src/walk/streets.ts';
+import { parkSections, landings, flight, hasRailing } from '../../../src/walk/streets.ts';
 import { assembly, badge, placard } from './scenery.js';
 
 const palette = {
@@ -96,8 +96,78 @@ function kit(group, celFor) {
   return { box, block, rod, oval, sign, palm, put, finish };
 }
 
-function walks({ block, rod, sign }) {
-  for (const { a, b, name, length, dx, dy, steps, width, index } of parkSections) {
+// Each approach owns one open chord. Only the arcs between adjacent
+// approaches carry railings, including the short inside corner of a fork.
+function buildLandings({ put, rod, block }) {
+  for (const { x, y, h, radius, mouths } of landings) {
+    const shape = new T.Shape();
+    const point = (angle, r = radius) => [x + r * Math.cos(angle), y + r * Math.sin(angle)];
+    const edges = mouths.map(({ angle, half, trim, section, start }) => {
+      const spread = Math.atan2(half, trim);
+      const side = start ? 1 : -1;
+      function end(sign) {
+        const a = angle + sign * spread;
+        const inward = angle + (sign * Math.PI) / 2;
+        const [u, w] = point(a);
+        return {
+          angle: a,
+          rail: hasRailing(section, -sign * side, start),
+          xy: [u - 0.1 * Math.cos(inward), w - 0.1 * Math.sin(inward)],
+        };
+      }
+      return { right: end(-1), left: end(1) };
+    });
+    shape.moveTo(...point(edges[0].right.angle));
+    for (const [i, edge] of edges.entries()) {
+      shape.lineTo(...point(edge.left.angle));
+      const next = edges[(i + 1) % edges.length].right;
+      const turn = T.MathUtils.euclideanModulo(next.angle - edge.left.angle, 2 * Math.PI);
+      const n = Math.ceil(turn / 0.29);
+      let prev = edge.left.xy;
+      for (let j = 1; j <= n; j++) {
+        const angle = edge.left.angle + (turn * j) / n;
+        const p = j === n ? next.xy : point(angle, radius - 0.1);
+        shape.lineTo(...point(angle));
+        if ((edge.left.rail && next.rail) || mouths.length > 2) {
+          if (j === 1 && !edge.left.rail) rod('pine', [...prev, h - 0.1], [...prev, h + 1.08], 0.048);
+          if (j === n && !next.rail) rod('pine', [...p, h - 0.1], [...p, h + 1.08], 0.048);
+          const du = p[0] - prev[0],
+            dv = p[1] - prev[1];
+          block(
+            'granite',
+            (prev[0] + p[0]) / 2,
+            (prev[1] + p[1]) / 2,
+            h + 0.031,
+            Math.hypot(du, dv) + 0.015,
+            0.165,
+            0.062,
+            Math.atan2(dv, du),
+          );
+          if (j < n && (j % 3 === 0 || j === Math.ceil(n / 2)))
+            rod('pine', [...p, h - 0.1], [...p, h + 1.08], 0.048);
+          for (const z of [0.31, 0.64, 1.08])
+            rod(z > 1 ? 'timber' : 'pine', [...prev, h + z], [...p, h + z], z > 1 ? 0.07 : 0.028);
+        }
+        prev = p;
+      }
+    }
+    const slab = new T.ExtrudeGeometry(shape, { depth: 0.42, bevelEnabled: false })
+      .rotateX(-Math.PI / 2)
+      .translate(0, h - 0.42, 140);
+    slab.setIndex(Array.from({ length: slab.attributes.position.count }, (_, k) => k));
+    put('paver', slab);
+    if (mouths.length > 2) {
+      rod('granite', [x, y, h - 10], [x, y, h - 0.4], 0.41, 0.52, 12);
+      rod('shale', [x, y, h - 1.42], [x, y, h - 0.41], 0.52, radius * 0.67, 16);
+    }
+  }
+}
+
+function walks(parts) {
+  buildLandings(parts);
+  const { block, rod, sign } = parts;
+  for (const section of parkSections) {
+    const { a, b, name, length, dx, dy, steps, width, index } = flight(section);
     const angle = Math.atan2(dy, dx),
       wood = name === 'Canopy walk' && index < 5;
     const count = steps || Math.ceil(length / (wood ? 0.29 : 1.35));
@@ -130,33 +200,26 @@ function walks({ block, rod, sign }) {
           angle,
         );
     }
-    if (!steps) rod(wood ? 'timber' : 'sand', at(0, 0, -0.41), at(0, 0, -0.026), width * 0.5, width * 0.5, 16);
-    if (name === 'Lakeside') {
-      const side = -1;
-      for (let j = 0; j < Math.ceil(length / 2); j++) {
-        const t = j / Math.ceil(length / 2);
-        rod('pine', at(t, side * (width / 2 - 0.075), -0.32), at(t, side * (width / 2 - 0.075), 0.82), 0.042);
-      }
-      for (const lift of [0.38, 0.82])
-        rod(
-          lift > 0.5 ? 'timber' : 'pine',
-          at(0, side * (width / 2 - 0.075), lift),
-          at(1, side * (width / 2 - 0.075), lift),
-          0.048,
+    if (steps) {
+      for (const d of [-0.18, length + 0.18]) {
+        block(
+          'granite',
+          a.x + dx * d,
+          a.y + dy * d,
+          (d < 0 ? a.h : b.h) + 0.006,
+          0.085,
+          width - 0.44,
+          0.012,
+          angle,
         );
-      for (const t of [0.1, 0.5, 0.9]) rod('shale', at(t, 0, -6), at(t, 0, -0.37), 0.28);
-      continue;
+      }
     }
-    if (name === 'Play terraces' && index > 0) {
-      rod('pine', at(0, -1.46, -0.25), at(0, -1.46, 1), 0.063);
-      rod('teak', at(0, -1.46, 1), at(1, -1.46, 1), 0.076);
-      continue;
-    }
-    if (name === 'Play terraces' || (name === 'Conservatory approach' && a.x >= 406)) continue;
+    if (name === 'Lakeside') for (const t of [0.1, 0.5, 0.9]) rod('shale', at(t, 0, -6), at(t, 0, -0.37), 0.28);
     for (const side of [-1, 1]) {
+      if (!hasRailing(section, side, true)) continue;
       const x = side * (width / 2 - 0.1);
-      const start = index === 0 || a.x === 222 ? 2 / length : 0,
-        end = 1 - (b.x === 353 || b.x === 222 || b.x === 228 ? 2 / length : 0);
+      const start = 0,
+        end = 1;
       const posts = Math.ceil(length / 1.65);
       for (let k = 0; k <= posts; k++) {
         const t = T.MathUtils.lerp(start, end, k / posts);
@@ -390,7 +453,34 @@ function conservatory({ block, rod, palm, oval, sign, put }) {
   }
 }
 
-function playground({ block, rod, oval, put }) {
+// Bend the bed and both sides along one profile so the run-out is tangent to the slope.
+function chute({ put, block }, tower, y, h) {
+  const lip = tower - 1.15,
+    run = 4.6,
+    flat = 1.05;
+  const length = run + flat;
+  const height = (d) => h + 2.51 - 2.25 * T.MathUtils.smoothstep(d, 0, run);
+  function strip(offset, width, thickness, lift, color) {
+    const mesh = new T.BoxGeometry(length, thickness, width, 48);
+    const pos = mesh.attributes.position;
+    for (let k = 0; k < pos.count; k++) {
+      const d = length / 2 - pos.getX(k);
+      pos.setXYZ(k, lip - d, height(d) + pos.getY(k) + lift, 140 - y + offset + pos.getZ(k));
+    }
+    mesh.computeVertexNormals();
+    put(color, mesh);
+  }
+  strip(0, 1.25, 0.12, -0.06, 'coral');
+  for (const side of [-1, 1]) {
+    strip(side * 0.605, 0.096, 0.3, 0.1, 'marigold');
+    strip(side * 0.605, 0.14, 0.054, 0.25, 'marigold');
+    block('blue', lip - run + 0.55, y + side * 0.44, h + 0.14, 0.105, 0.11, 0.28);
+  }
+  block('teal', lip - length - 0.65, y, h + 0.026, 3.15, 2.32, 0.046);
+}
+
+function playground(parts) {
+  const { block, rod, oval } = parts;
   const { x, y, level, rise, spacing, levels } = park.play;
   for (let i = 0; i < levels; i++) {
     const h = level - i * rise,
@@ -399,28 +489,37 @@ function playground({ block, rod, oval, put }) {
     block('cream', X, Y, h - 3.1, 13, 9.75, 6);
     block(i % 2 ? 'teal' : 'rubber', X, Y, h - 0.051, 13, 9.74, 0.102);
     rod(i % 2 ? 'blue' : 'marigold', [X, Y, h], [X, Y, h + 0.012], 3.45, 3.45, 30);
-    for (const s of [-1, 1]) {
-      block('pine', X, Y + s * 4.78, h + 0.89, 13, 0.06, 0.075);
-      for (let j = -6; j <= 6; j++) block('pine', X + j, Y + s * 4.78, h + 0.43, 0.064, 0.072, 0.94);
+    // Keep one entrance on the stair side. The opposite side faces the drop.
+    function fence(cx, cy, length, angle) {
+      for (const z of [0.14, 1.15]) block('pine', cx, cy, h + z, length, 0.075, 0.085, angle);
+      const bars = Math.ceil(length / 0.19);
+      for (let j = 0; j <= bars; j++) {
+        const d = length * (j / bars - 0.5);
+        block('pine', cx + d * Math.cos(angle), cy + d * Math.sin(angle), h + 0.62, 0.042, 0.042, 1.06);
+      }
     }
+    for (const side of [-1, 1]) {
+      fence(X, Y + side * 4.78, 12.78, 0);
+      const opening = Y + 0.58 + side * 0.91,
+        corner = Y + side * 4.78;
+      fence(X - 6.39, (opening + corner) / 2, Math.abs(corner - opening), Math.PI / 2);
+    }
+    fence(X + 6.39, Y, 9.56, Math.PI / 2);
     if (i % 2 === 0) {
+      const lane = Y - 1.15;
+      const tower = X + 3.35;
       const top = h + 2.42;
       for (const u of [-1, 1])
-        for (const s of [-1, 1]) rod('blue', [X + u, Y + s, h], [X + u, Y + s, top + 1.69], 0.086);
-      block('marigold', X, Y, top, 2.3, 2.3, 0.18);
-      rod('coral', [X, Y, top + 1.66], [X, Y, top + 3.13], 1.93, 0.12, 4);
+        for (const s of [-1, 1]) rod('blue', [tower + u, lane + s, h], [tower + u, lane + s, top + 1.69], 0.086);
+      block('marigold', tower, lane, top, 2.3, 2.3, 0.18);
+      rod('coral', [tower, lane, top + 1.66], [tower, lane, top + 3.13], 1.93, 0.12, 4);
       for (const edge of [-1, 1]) {
         for (let k = -3; k <= 3; k++)
-          rod('blue', [X + k * 0.3, Y + edge, top], [X + k * 0.3, Y + edge, top + 1.1], 0.034);
-        rod('marigold', [X - 1, Y + edge, top + 1.1], [X + 1, Y + edge, top + 1.1], 0.072);
+          rod('blue', [tower + k * 0.3, lane + edge, top], [tower + k * 0.3, lane + edge, top + 1.1], 0.034);
+        rod('marigold', [tower - 1, lane + edge, top + 1.1], [tower + 1, lane + edge, top + 1.1], 0.072);
       }
-      for (let j = 0; j < 8; j++) block('marigold', X - 1.07, Y, h + 0.28 * j + 0.21, 0.08, 1.61, 0.098);
-      const slide = new T.BoxGeometry(4.14, 0.11, 1.15).rotateZ(-0.58).translate(X + 2.8, h + 1.32, 140 - Y);
-      // A sloped chute with rolled edges.
-      for (const s of [-1, 1])
-        rod('marigold', [X + 1, Y + s * 0.57, top + 0.18], [X + 4.6, Y + s * 0.57, h + 0.32], 0.123);
-      block('coral', X + 4.86, Y, h + 0.22, 0.96, 1.2, 0.11);
-      put('coral', slide);
+      for (let j = 0; j < 8; j++) block('marigold', tower + 1.07, lane, h + 0.28 * j + 0.21, 0.08, 1.61, 0.098);
+      chute(parts, tower, lane, h);
     } else {
       for (const s of [-1, 1]) {
         for (const u of [-1, 1]) rod('coral', [X + 3 * s, Y + u * 1.4, h], [X + 3 * s, Y, h + 3], 0.086);
