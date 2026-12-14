@@ -57,8 +57,11 @@ The two students, the principal and two parents are Tripo models made from drawn
 crest or name on them), then rigged in Blender by `tools/characters/rig_m2m.py` on the Mesh2Motion human
 skeleton (66 bones, CC0, in `vendor/mesh2motion`). The skeleton is fitted to each body, weights come from bone
 distance, and Mesh2Motion's clips are copied on: `idle-a` for everyone, `walk-female` and `run-female` for the
-girl, the principal and the mother, `walk-formal` and `run-female` for the boy and the father. A skirt height
-makes a skirt follow the hips instead of splitting with the legs.
+girl, the principal and the mother, `walk-formal` and `run-female` for the boy and the father. The rig fits the knees and
+ankles from the lower leg, subdivides long edges around the knee and softens the highest steps. For a skirt,
+choose a cut just below its hem. The mesh below that cut identifies the legs by connectivity. Four extra
+bones on the pelvis move the skirt panels around the knees and trailing calves. These are baked into each
+clip, with no cloth simulation in the browser.
 
 The script turns walk and run so the left foot lands a quarter of the way into each cycle, measures the metres
 one cycle covers from the planted foot, and writes them to the glb's scene extras (`walk_stride`, `run_stride`).
@@ -74,11 +77,11 @@ python -I tools/characters/rig_m2m.py -- assets/people/source/spcc_girl_tripo.gl
 
 | Person    | Height | Skirt from | Clips (idle, walk, run)         | Strides (walk, run) |
 | --------- | ------ | ---------- | ------------------------------- | ------------------- |
-| boy       | 1.66 m | none       | idle-a, walk-formal, run-female | 1.15 m, 2.73 m      |
-| girl      | 1.60 m | 0.25       | idle-a, walk-female, run-female | 1.12 m, 2.65 m      |
-| principal | 1.58 m | 0.28       | idle-a, walk-female, run-female | 1.04 m, 2.64 m      |
-| father    | 1.72 m | none       | idle-a, walk-formal, run-female | 1.18 m, 2.87 m      |
-| mother    | 1.60 m | 0.265      | idle-a, walk-female, run-female | 1.12 m, 2.65 m      |
+| boy       | 1.66 m | none       | idle-a, walk-formal, run-female | 1.153 m, 2.698 m    |
+| girl      | 1.60 m | 0.25       | idle-a, walk-female, run-female | 1.036 m, 2.588 m    |
+| principal | 1.58 m | 0.28       | idle-a, walk-female, run-female | 1.001 m, 2.528 m    |
+| father    | 1.72 m | none       | idle-a, walk-formal, run-female | 1.206 m, 3.203 m    |
+| mother    | 1.60 m | 0.265      | idle-a, walk-female, run-female | 1.064 m, 2.553 m    |
 
 For an already rigged Tripo export, keep its skin and set the root to the intended height in metres.
 Use an embedded base colour texture and put the file at `data/build/scene/people/spcc_mother.glb`
