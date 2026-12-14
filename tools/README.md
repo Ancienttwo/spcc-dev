@@ -48,8 +48,10 @@ bun tools/pack/index.ts data/build/scene public/scene
 turns it into a 0.5 m grid: a cell is open when it is in a zone, not too steep (35°, or 60° on a path with steps
 the 1 m terrain smooths into a bank), not under a building or in water, not on the tram track and not on a tree
 trunk, and joined to a teleport spot. `data/walk/spots.json` holds the teleport spots and the walk checks the tests
-run: points that must be reachable from a named spot, and points that must stay blocked. Until the interiors come
-(PR 6), the courtyard and the front of the school are separate pieces, reached by teleport.
+run: points that must be reachable from a named spot, and points that must stay blocked. The exterior grid still has separate front gate and
+courtyard components. The main block connects them through the 3/F and 2/F corridors.
+`src/walk/interior.ts` holds the imagined floor plans, passage locations and collision footprints.
+The indoor camera and furnishings use those plans directly. No additional GLB build is needed.
 
 ## People
 

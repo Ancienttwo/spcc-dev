@@ -512,3 +512,67 @@ a:focus-visible {
     display: none;
   }
 }
+.door-action {
+  position: absolute;
+  z-index: 2;
+  bottom: max(6rem, 14vh);
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+  background: var(--gold);
+  color: var(--night);
+  font-weight: 650;
+  padding: 0.8rem 1.25rem;
+  border-radius: 2rem;
+  box-shadow: 0 4px 22px #14282050;
+  white-space: nowrap;
+}
+.door-action:hover {
+  background: var(--ivory);
+}
+.door-action :where(kbd) {
+  border: 1px solid #65563980;
+  border-radius: 0.3rem;
+  padding: 0 0.42rem;
+}
+@media (pointer: coarse) {
+  .door-action :where(kbd) {
+    display: none;
+  }
+}
+.floor-plan {
+  display: grid;
+  grid-template-columns: 1fr 3.4rem 1fr;
+  gap: 0.23rem;
+  text-align: center;
+  margin: 0.65rem 0 1.3rem;
+  font-size: 0.85rem;
+}
+.floor-plan span {
+  display: grid;
+  place-items: center;
+  padding: 0.5rem 0.25rem;
+  background: #ffffff0d;
+  border: var(--hairline);
+  border-radius: 0.2rem;
+}
+.floor-plan .stair-end,
+.floor-plan .exit-end {
+  grid-column: 1 / -1;
+  border: none;
+  background: transparent;
+  padding: 0.25rem;
+}
+.floor-plan .hallway {
+  grid-area: 2 / 2 / 4 / 3;
+}
+.floor-plan [aria-current] {
+  background: var(--gold);
+  color: var(--night);
+  font-weight: bold;
+}
+.floor-guide h3:last-child {
+  margin-bottom: 0.45rem;
+}

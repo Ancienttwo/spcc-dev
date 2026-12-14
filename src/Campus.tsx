@@ -89,11 +89,13 @@ export function Panel({ label, trigger, className, children }: PanelProps) {
 type Destination = Pick<Spot, "id" | "zh" | "en">;
 export function Destinations({
   spots,
+  children,
   current,
   onGo,
   en,
 }: {
   spots: Destination[];
+  children?: ReactNode;
   current?: string;
   onGo: (id: string) => void;
   en: boolean;
@@ -110,6 +112,7 @@ export function Destinations({
         </>
       }
     >
+      {children}
       {spots.map((spot) => (
         <button
           type="submit"

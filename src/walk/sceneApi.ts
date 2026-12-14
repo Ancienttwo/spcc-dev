@@ -1,6 +1,8 @@
 // What the Painted Valley scene (vendor/painted-valley/scene/main_spcc.js) offers the walk page on window.__tsf.
 // Three's frame: x = site X, y = scene height (mPD - 62), z = 140 - site Y.
 
+import type { Floor } from "./interior.ts";
+
 export type StudentKind = "boy" | "girl";
 
 export type SceneStudent = {
@@ -20,6 +22,7 @@ export type SceneApi = {
   heightAt(x: number, z: number): number;
   setEye(eye: [number, number, number], at: [number, number, number], fov?: number): void;
   makeStudent(kind: StudentKind): SceneStudent;
+  drawInside(floor: Floor, x: number, y: number, heading: number, pitch: number): void;
   tick(dt: number): void;
 };
 

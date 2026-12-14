@@ -14,6 +14,7 @@ import { coreFragment, growTree, leafFragment, leafTexture, leafVertex, woodFrag
 import { culmFragment, growBamboo, growColumn, growLotus, growTiered, growWillow, narrowLeafTexture } from './forms.js';
 import { createRiver } from './water.js';
 import { addFootprint, heightAt, paint, setZones, START, zoneAt } from './world.js';
+import { interiorView } from './interior.js';
 import { addPortico } from './portico.js';
 import { addTreeLod } from './treeLod.js';
 import { TSF_LOOK } from './look.js';
@@ -1029,4 +1030,4 @@ if (people.father) standPerson('father', 16.3, -12.6, Math.atan2(1.7, 2.4), 1.2)
 if (people.mother) standPerson('mother', 19.8, -12.8, Math.atan2(-1.8, 2.6), 2.1);
 tick(1 / 30);
 $('loading').style.display = 'none';
-window.__tsf = { relight: (h) => { sky.setHour(h); cast(sky.sunDir); sunShadow(sky.sunDir); }, ready: true, timings, renderer, scene, camera, field, frame, sky, setView, setEye, heightAt, makeStudent, tick, people: () => Object.keys(people), info: () => renderer.info };
+window.__tsf = { drawInside: interiorView(renderer), relight: (h) => { sky.setHour(h); cast(sky.sunDir); sunShadow(sky.sunDir); }, ready: true, timings, renderer, scene, camera, field, frame, sky, setView, setEye, heightAt, makeStudent, tick, people: () => Object.keys(people), info: () => renderer.info };

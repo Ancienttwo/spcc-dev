@@ -68,6 +68,7 @@ it("starts at the gate, moves to a selected spot and releases the walk on exit",
   const hide = vi.fn();
   window.__tsf = {
     ready: true,
+    drawInside: () => {},
     heightAt: () => 0,
     setEye: vi.fn(),
     tick: vi.fn(),

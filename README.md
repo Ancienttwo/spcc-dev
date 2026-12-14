@@ -31,6 +31,13 @@ For example, `/walk?lang=en&spot=courtyard` starts in the courtyard in English. 
 places during the walk. Use WASD or the arrow keys to move, Shift to run and Q/E or dragging to turn.
 On touchscreens, slide on the left to move and drag on the right to look around.
 
+在正門或庭院按 F 或點「進入主樓」，以第一身走進想像重建的校舍。課室等房間可直接走入，
+走廊兩端可轉樓層或離開。地圖會標出所在房間。
+
+At the front gate or courtyard press F or tap the entrance prompt to explore the imagined main
+block in first person. Walk through open room doors. Use the prompt at the far end of the corridor
+to change floors and the other end to go outside. Open the map to locate your room.
+
 Use `?quality=low` for a lighter render or `?capture=1` to preserve the drawing buffer for a capture.
 At medium quality the front gate uses a warm afternoon light. Brickwork, windows and the doors are
 an artistic interpretation. The source data and school disclaimer still apply.

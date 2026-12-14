@@ -5,6 +5,7 @@ export const WALK_SPEED = 1.4; // metres a second
 export const RUN_SPEED = 3.6;
 const PROBE = 0.25; // metres ahead of the feet that must be open too, so the body never pokes into a wall
 
+type WalkSurface = Pick<WalkGrid, "walkable">;
 export type Pos = { X: number; Y: number };
 
 /** input: forward / right in -1..1 relative to the camera's heading (radians, 0 = north, clockwise) */
@@ -21,19 +22,19 @@ export function wishVector(input: MoveInput, heading: number): Pos {
   return { X: f * s + r * c, Y: f * c - r * s };
 }
 
-function clear(grid: WalkGrid, X: number, Y: number, dX: number, dY: number): boolean {
+function clear(grid: WalkSurface, X: number, Y: number, dX: number, dY: number): boolean {
   const len = Math.hypot(dX, dY) || 1;
   return grid.walkable(X, Y) && grid.walkable(X + (dX / len) * PROBE, Y + (dY / len) * PROBE);
 }
 
 /** moves pos by the wish for dt seconds; if the way is shut it slides along X or Y instead */
-export function step(grid: WalkGrid, pos: Pos, wish: Pos, run: boolean, dt: number): Pos {
+export function step(grid: WalkSurface, pos: Pos, wish: Pos, run: boolean, dt: number): Pos {
   const v = (run ? RUN_SPEED : WALK_SPEED) * dt;
   return slide(grid, pos, wish.X * v, wish.Y * v);
 }
 
 /** moves pos by (dX, dY); if the way is shut it slides along X or Y instead, or stays */
-export function slide(grid: WalkGrid, pos: Pos, dX: number, dY: number): Pos {
+export function slide(grid: WalkSurface, pos: Pos, dX: number, dY: number): Pos {
   if (dX === 0 && dY === 0) return pos;
   if (clear(grid, pos.X + dX, pos.Y + dY, dX, dY)) return { X: pos.X + dX, Y: pos.Y + dY };
   if (dX !== 0 && clear(grid, pos.X + dX, pos.Y, dX, 0)) return { X: pos.X + dX, Y: pos.Y };

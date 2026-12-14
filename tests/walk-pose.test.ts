@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { Walk } from "../src/walk/controller";
+import { type Location, Walk } from "../src/walk/controller";
 import { WalkGrid } from "../src/walk/grid";
+import { HALF_HALL, plans } from "../src/walk/interior";
 import { RUN_SPEED, WALK_SPEED } from "../src/walk/move";
 import type { SceneApi, SceneStudent } from "../src/walk/sceneApi";
 
@@ -38,6 +39,7 @@ function recordingScene() {
   };
   const scene: SceneApi = {
     ready: true,
+    drawInside: () => {},
     heightAt: () => 0,
     setEye: () => {},
     makeStudent: () => student,
@@ -143,5 +145,60 @@ describe("Given the legs follow the ground", () => {
     const { poses } = hold(RUN, 3);
     const a = poses[poses.length - 61];
     expect(Math.abs((poses.at(-1)?.z ?? 0) - (a?.z ?? 0))).toBeCloseTo(RUN_SPEED, 1);
+  });
+});
+
+describe("The imagined main block", () => {
+  function enter() {
+    const { scene } = recordingScene();
+    const grid = openGrid();
+    grid.header.spots.push(
+      { id: "front_gate", zh: "正門", en: "Front gate", at: [18, -12], face: [0, 1] },
+      { id: "courtyard", zh: "庭院", en: "Courtyard", at: [-10, 2], face: [1, 0] },
+    );
+    const places: Location[] = [];
+    const walk = new Walk(scene, grid, "girl", (place) => places.push(place));
+    walk.teleport("front_gate");
+    walk.takePassage();
+    const go = (frames: number, right = 0) => {
+      for (let i = 0; i < frames; i++)
+        walk.update(1 / 30, { forward: right ? 0 : 1, right, run: true });
+      for (let i = 0; i < 20; i++) walk.update(1 / 30, STILL);
+    };
+    return { walk, go, current: () => places.at(-1) };
+  }
+
+  it("walks from the front gate via both landings to the courtyard and back", () => {
+    const { walk, go, current } = enter();
+    expect(current()?.floor).toBe(3);
+    for (const destination of [2, "courtyard", 2, 3, "front_gate"]) {
+      if (current()?.floor !== null) go(160);
+      expect(current()?.passage?.destination).toBe(destination);
+      walk.takePassage();
+    }
+    expect(current()).toMatchObject({ floor: null, outside: "front_gate" });
+    expect(walk.pos).toEqual({ X: 18, Y: -12 });
+  });
+
+  it("can enter every room from its corridor, but cannot walk through walls or furniture", () => {
+    for (const floor of [3, 2] as const) {
+      const plan = plans[floor];
+      for (const room of plan.rooms) {
+        const { walk, go, current } = enter();
+        if (floor === 2) {
+          go(160);
+          walk.takePassage();
+        }
+        walk.orbit.heading = 0;
+        walk.pos = { X: 0, Y: room.center };
+        go(45, room.side);
+        expect(current()?.room?.id).toBe(room.id);
+        expect(plan.walkable(walk.pos.X, walk.pos.Y)).toBe(true);
+        go(Math.round((Math.abs(walk.pos.X) * 30) / RUN_SPEED), -room.side);
+        expect(Math.abs(walk.pos.X)).toBeLessThan(HALF_HALL);
+      }
+      for (const b of [...plan.walls, ...plan.furniture])
+        expect(plan.walkable(b.x, b.y)).toBe(false);
+    }
   });
 });
