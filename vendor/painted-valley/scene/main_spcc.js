@@ -755,7 +755,7 @@ function setEye(eye, at, fov) {
   if (fov) view.fov = fov;
 }
 // spcc-dev PR 5: a stand-in student built from simple shapes. Since the people change it is used only when the packed scene
-// has no people/ files (they come from Tripo and are not in git; see tools/README). 1.62 m tall,
+// has no people/ files (see tools/README). 1.62 m tall,
 // facing +z in its own frame; place() turns it to a heading (0 = north, clockwise) and pose() swings arms and legs.
 const STUDENT_PAINT = {
   boy: { shirt: [0.92, 0.92, 0.89], lower: [0.1, 0.11, 0.17], dress: false }, // white shirt, dark navy trousers
@@ -841,11 +841,12 @@ function makeDrawnStudent(kind) {
     hide() {
       body.visible = false;
     },
+    strides: { walk: 1.15, run: 2.2 },
   };
 }
 
-// spcc-dev people: the Tripo people, rigged by tools/characters/rig_student.py (19 bones; clips idle, walk, run,
-// made for 1.4 m/s and 3.6 m/s, the walk's own speeds). They face +z in their own frame and are painted with the
+// spcc-dev people: the Tripo people, rigged by tools/characters/rig_m2m.py on the Mesh2Motion skeleton (CC0) with
+// its idle, walk and run clips; each glb's scene extras give the metres one walk and one run cycle cover. They face +z in their own frame and are painted with the
 // buildings' two-tone shader plus skinning. They stay off the sun layer: the sun's shadow map is drawn once.
 const PEOPLE = ['boy', 'girl', 'principal', 'father', 'mother'];
 Object.assign(INK, { m_person_boy: 0.358, m_person_girl: 0.384, m_person_principal: 0.41, m_person_father: 0.436, m_person_mother: 0.462 });
@@ -889,8 +890,8 @@ function standPerson(name, X, Y, heading, t) {
 const TURN = Math.PI * 2;
 const smooth = (a) => a * a * (3 - 2 * a);
 // The walk and run clips share one cycle (the left foot lands a quarter of the way in), so they are posed at the
-// same share of their cycle: the walk page moves the phase on by the distance walked, and the feet keep to the
-// ground at any speed, against a wall too. Only the idle runs on the clock.
+// same share of their cycle: the walk page moves the phase on by the distance walked over this person's strides,
+// and the feet keep to the ground at any speed, against a wall too. Only the idle runs on the clock.
 function makeStudent(kind) {
   if (!people[kind]) return makeDrawnStudent(kind);
   const { root, act } = makePerson(kind);
@@ -914,6 +915,7 @@ function makeStudent(kind) {
     hide() {
       root.visible = false;
     },
+    strides: { walk: root.userData.walk_stride, run: root.userData.run_stride },
   };
 }
 // The principal welcomes whoever comes in at the MacDonnell Road front gate; two parents wait beside her.

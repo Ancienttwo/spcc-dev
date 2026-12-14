@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { RUN_STRIDE, WALK_STRIDE, Walk } from "../src/walk/controller";
+import { Walk } from "../src/walk/controller";
 import { WalkGrid } from "../src/walk/grid";
 import { RUN_SPEED, WALK_SPEED } from "../src/walk/move";
 import type { SceneApi, SceneStudent } from "../src/walk/sceneApi";
@@ -19,6 +19,9 @@ function openGrid(): WalkGrid {
   return new WalkGrid({ x0: 0, y1: 40, step: 0.5, cols, rows, start: "mid", spots: [spot] }, bits);
 }
 
+// the strides this student's clips are made for; the controller must move the cycle on by these
+const STRIDES = { walk: 1.07, run: 2.65 };
+
 type Pose = { phase: number; amount: number; run: number; z: number };
 
 /** a scene that only records where the student stood and how they were posed */
@@ -31,6 +34,7 @@ function recordingScene() {
     },
     pose: (phase, amount, run) => poses.push({ phase, amount, run, z }),
     hide: () => {},
+    strides: STRIDES,
   };
   const scene: SceneApi = {
     ready: true,
@@ -128,11 +132,11 @@ describe("Given the legs follow the ground", () => {
   }
 
   it("When walking at full speed, Then one walk cycle covers one walking stride", () => {
-    expect(cyclesPerMetre(WALK)).toBeCloseTo(1 / WALK_STRIDE, 3);
+    expect(cyclesPerMetre(WALK)).toBeCloseTo(1 / STRIDES.walk, 3);
   });
 
   it("When running at full speed, Then one cycle covers one running stride", () => {
-    expect(cyclesPerMetre(RUN)).toBeCloseTo(1 / RUN_STRIDE, 3);
+    expect(cyclesPerMetre(RUN)).toBeCloseTo(1 / STRIDES.run, 3);
   });
 
   it("When running, Then the student reaches the running speed", () => {

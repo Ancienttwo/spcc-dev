@@ -15,10 +15,6 @@ import {
 } from "./move.ts";
 import { type SceneApi, type SceneStudent, type StudentKind, toThreeZ } from "./sceneApi.ts";
 
-// Metres one cycle (two steps) covers. The clips are made for these (tools/characters/gait.py, WALK and RUN):
-// change one, change both, or the feet slide.
-export const WALK_STRIDE = 1.15;
-export const RUN_STRIDE = 2.2;
 const TURN_RATE = 10; // how fast the student turns to face where they walk
 const ACCEL = 9; // how fast the speed closes on what the player asks for, per second
 const BLEND = 14; // how fast the pose follows the speed, per second
@@ -99,7 +95,9 @@ export class Walk {
       this.facing = turnToward(this.facing, way, TURN_RATE * dt);
     }
     this.pose(moved / dt, dt);
-    this.phase += (moved / (WALK_STRIDE + (RUN_STRIDE - WALK_STRIDE) * this.run)) * Math.PI * 2;
+    // one cycle per stride, the stride each person's clips are made for (tools/characters/rig_m2m.py)
+    const { walk, run } = this.student.strides;
+    this.phase += (moved / (walk + (run - walk) * this.run)) * Math.PI * 2;
     this.pos = next;
   }
 
