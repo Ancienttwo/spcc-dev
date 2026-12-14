@@ -83,7 +83,8 @@ python -I tools/characters/rig_m2m.py -- assets/people/source/spcc_girl_tripo.gl
 For an already rigged Tripo export, keep its skin and set the root to the intended height in metres.
 Use an embedded base colour texture and put the file at `data/build/scene/people/spcc_mother.glb`
 for the mother, or use the corresponding name from the table. The loader accepts Blender suffixes
-such as `idle.001`. Students need all three actions and parents can use just an idle animation.
+such as `idle.001`. Students need all three actions and the `walk_stride` and `run_stride` scene extras that `rig_m2m.py`
+writes (metres per walk and run cycle); a student without them walks as the drawn stand-in. Parents can use just an idle animation.
 Check the orientation, foot height and root movement in the walk after packing. The packer preserves
 the texture, so resize it before packing if the people group is over budget.
 
