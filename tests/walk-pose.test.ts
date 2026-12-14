@@ -13,6 +13,7 @@ import {
 } from "../src/walk/interior";
 import { RUN_SPEED, slide, WALK_SPEED } from "../src/walk/move";
 import type { SceneApi, SceneStudent } from "../src/walk/sceneApi";
+import { connections, stops, Tram, tripSeconds } from "../src/walk/tram";
 
 /** a 40 m x 40 m grid at 0.5 m, open everywhere, with one spot near the south edge facing north */
 function openGrid(): WalkGrid {
@@ -49,6 +50,7 @@ function recordingScene() {
   const scene: SceneApi = {
     ready: true,
     drawInside: () => {},
+    setTram: () => {},
     heightAt: () => 0,
     setEye: () => {},
     makeStudent: () => student,
@@ -267,6 +269,71 @@ describe("The imagined main block", () => {
         for (const block of [...plan.walls, ...plan.furniture])
           expect(indoorOpen(floor, block.x + b.x, block.y)).toBe(false);
       }
+    }
+  });
+});
+
+describe("The Peak Tram", () => {
+  it("connects both walks via station platforms, suspends walking and restores it on exit", () => {
+    const { scene, poses } = recordingScene();
+    const grid = openGrid();
+    grid.header.spots.push(
+      ...connections.map((s) => ({
+        ...s,
+        zh: s.id,
+        en: s.id,
+        at: [s.X, s.Y] as [number, number],
+        face: [0, 1] as [number, number],
+      })),
+    );
+    const places: Location[] = [];
+    const walk = new Walk(scene, grid, "boy", (p) => places.push(p));
+    walk.teleport("tram_side");
+    let progress = 0;
+    scene.setTram = (frame) => {
+      progress = frame.progress;
+    };
+    for (const stop of connections) {
+      const before = poses.length;
+      walk.takePassage();
+      const origin = places.at(-1)?.tram;
+      if (!origin) throw new Error("Missing platform");
+      expect(origin.state).toBe("platform");
+      const duration = tripSeconds(origin.destination, stop.station);
+      walk.takePassage(stop.station);
+      for (let i = 0; i < duration * 10; i++) walk.update(0.05, RUN);
+      expect(progress).toBeCloseTo(0.5, 5);
+      expect(poses).toHaveLength(before);
+      for (const view of ["inside", "front", "follow"]) {
+        walk.takePassage();
+        expect(places.at(-1)?.tram).toMatchObject({ state: "riding", view });
+      }
+      for (let i = 0; i <= duration * 10; i++) walk.update(0.05, STILL);
+      expect(places.at(-1)?.tram).toMatchObject({ state: "platform", destination: stop.station });
+      walk.teleport(stop.id);
+      walk.update(0.05, STILL);
+      expect(walk.pos).toEqual({ X: stop.X, Y: stop.Y });
+      expect(places.at(-1)?.tram?.state).toBe("board");
+      expect(poses.length).toBeGreaterThan(before);
+    }
+    walk.takePassage();
+    walk.takePassage();
+    walk.teleport("mid");
+    walk.update(0.05, STILL);
+    expect(places.at(-1)?.tram).toBeNull();
+  });
+  it("keeps the passenger at each selected stop until the next departure", () => {
+    const car = new Tram();
+    const pos = connections[0];
+    if (!pos) throw new Error("Missing connection");
+    car.report(pos);
+    car.action();
+    for (const [to] of stops.entries()) {
+      const from = car.report(pos)?.destination;
+      car.action(to);
+      expect(car.frame).toMatchObject({ from, to, progress: 0 });
+      car.advance(60);
+      expect(car.report(pos)).toMatchObject({ state: "platform", destination: to });
     }
   });
 });

@@ -39,6 +39,27 @@
       "file": "3DVM_nontextured_GLTF0_11-SW-14C.zip",
       "bytes": 56758709,
       "sha256": "4c7e884eb6e38088f93e1dff09eba9885a17c11f7749db240664031c64364821"
+    },
+    {
+      "id": "11-SW-13C",
+      "file": "3DVM_nontextured_GLTF0_11-SW-13C.zip",
+      "bytes": 48733188,
+      "sha256": "e4198d51eba8f401e2f07acb24ce9c8fd8156156483b7bf38f8282fd0cefd645",
+      "downloaded": "2026-12-14"
+    },
+    {
+      "id": "11-SW-13A",
+      "file": "3DVM_nontextured_GLTF0_11-SW-13A.zip",
+      "bytes": 51587258,
+      "sha256": "7f66e6ea14e3137e1ba3b03d4263d9705596f46fd43ed8116ed8caec3ff3c128",
+      "downloaded": "2026-12-14"
+    },
+    {
+      "id": "11-SW-8C",
+      "file": "3DVM_nontextured_GLTF0_11-SW-8C.zip",
+      "bytes": 60508068,
+      "sha256": "bcbceeb8a9beeacc84f645dfae4bff9f7f4c46f5f93d98879053ee085cd32d20",
+      "downloaded": "2026-12-14"
     }
   ]
 }

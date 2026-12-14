@@ -1,5 +1,5 @@
 # Builds the Painted Valley data for the 圣保罗男女中学 preview from LandsD 3DVM GLTF0 sheets
-# (v1: 11-SW-8D, 9C, 13B, 14A, 13D, 14C; terrain grid from terrain_ext.py).
+# Terrain grid from terrain_ext.py, sheet inventory in tools/landsd/sheets.json.
 # Site frame: X = E - 834315, Y = N - 815195 (HK1980 grid), height y = mPD - 62. glb space: (X, y, -Y).
 # City buildings are split at NEAR_R metres from the school into spcc_city_near and spcc_city_far, so the
 # pack step can simplify the far ring. Output is raw (float, flat normals); tools/pack makes the served files.
@@ -10,6 +10,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import gltfio
 import facade
 import pre2008
+import rail_cut
 OUT, KIT, SHEETS = sys.argv[1], sys.argv[2], sys.argv[3:]
 EC, NC, H0 = 834315.0, 815195.0, 62.0
 NEAR_R = 450.0  # metres from the school; covers the campus, the tram and 香港公园
@@ -58,6 +59,53 @@ def split(g, n, groups):
         out.append((name, rgb, P, Nn))
     return out
 
+# ---- terrain and ground classes (terrain_ext.py, 1 m grid)
+h = np.fromfile(os.path.join(KIT, 'height_1m.f32'), '<f4').reshape(GRID['rows'], GRID['cols'])
+
+gc = np.fromfile(os.path.join(KIT, 'groundclass_1m.u8'), np.uint8).reshape(GRID['rows'], GRID['cols'])
+json.dump(GRID, open(os.path.join(OUT, 'grid.json'), 'w'))
+hat = lambda E, N: float(h[int(round(GRID['N1'] - N)), int(round(E - GRID['E0']))])
+
+# Alignment traced in the LandsD ortho, in site metres from the Peak downhill.
+stops = json.load(open(os.path.join(os.path.dirname(__file__), '../../data/tram.json')))
+peak, barker, may, mac, kennedy, garden = [(s['X'], s['Y']) for s in stops]
+TRAM = [(-841,-494), peak, (-750,-503), barker, (-565,-520), (-469,-532), (-447,-534),
+        (-430,-532), (-413,-525), (-395,-511), (-369,-481), (-335,-436), (-303,-382),
+        (-256,-310), may, (-165,-190), (-120,-110), (-98,-72), mac, (-81,-35),
+        (-65,-5), (-51,12), (-32,37), (-15,63), (-4,81), (8,97), kennedy, (21,115),
+        (33,130), (47,153), (75,200), (92,219), (109,230), garden, (146,240)]
+pts = []
+for a, b in zip(TRAM, TRAM[1:]):
+    pts.extend(np.linspace(a, b, math.ceil(math.dist(a,b)/2), endpoint=False))
+pts = np.array(pts + [TRAM[-1]])
+def smooth(values, radius):
+    return np.convolve(np.pad(values, radius, mode='edge'), np.ones(2*radius+1)/(2*radius+1), 'valid')
+x, y = [smooth(axis, 4) for axis in pts.T]
+ground = np.array([hat(EC+a, NC+b) for a,b in zip(x,y)])
+z = np.maximum.accumulate(smooth(ground, 7)[::-1])[::-1]
+# Smooth out road crossings and banks before laying the deck.
+run = np.hypot(np.diff(x), np.diff(y))
+for i in range(len(run)):
+    z[i+1] = max(z[i+1], z[i] - .48*run[i])
+z = smooth(z, 5) + .55
+P = np.stack([x, z-H0, -y], 1).round(2)
+indices = [int(np.argmin(np.hypot(x-s['X'], y-s['Y']))) for s in stops]
+arc = np.r_[0, np.cumsum(np.linalg.norm(np.diff(P,axis=0),axis=1))]
+centre = (arc[indices[0]]+arc[indices[-1]])/2
+t = np.clip((65-np.abs(arc-centre))/42,0,1)
+offset = (1.82*t*t*(3-2*t)).round(3)
+assert arc[indices[1]] < centre < arc[indices[2]]
+json.dump(dict(points=P.tolist(), platforms=indices, offset=offset.tolist()), open(os.path.join(OUT, 'tram.json'), 'w'))
+# Cut only high ground within the rail bed. Leave the valley below viaducts intact.
+for a,b,c,w in zip(x,y,z,offset):
+    i,j = round(EC+a-GRID['E0']),round(GRID['N1']-NC-b)
+    patch=h[j-8:j+9,i-8:i+9]
+    radius=np.hypot(*np.ogrid[-8:9,-8:9])-w
+    np.minimum(patch,c-.22 + np.maximum(radius-2.7,0)*.63,out=patch,where=radius<6.3)
+    gc[j-8:j+9,i-8:i+9][radius<3.5] = 5
+gc.tofile(os.path.join(OUT, 'gc.u8'))
+(h - H0).astype('<f4').tofile(os.path.join(OUT, 'height.f32'))
+
 inv = [{'cat': f.split(os.sep)[-3], 'id': os.path.basename(f)[:-5], 'file': f} for sd in SHEETS for f in sorted(glob.glob(os.path.join(sd, '*', '*', '*.gltf')))]
 SCHOOL = 'B343351519501063C0'
 WALLS = [(0.88, 0.87, 0.84), (0.84, 0.83, 0.79), (0.80, 0.80, 0.78)]
@@ -67,6 +115,7 @@ school_prims = []
 flat_normals = lambda T: np.repeat(np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0]) / (np.linalg.norm(np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0]), axis=1, keepdims=True) + 1e-12), 3, 0)
 for m in inv:
     if m['cat'] == 'TERRAIN(TB)': continue
+    if m['id'] == 'I335371466005063C0': continue  # existing rail bed replaced by the continuous ribbon
     f = m['file']
     for W, I, C in gltfio.load(f):
         g, n = tris_of(W, I)
@@ -98,6 +147,11 @@ for m in inv:
             efac = facade.build(ew, en, np.zeros(len(ew), bool), new_floors=pre2008.EAST_WING_FLOORS)
             if 'glass_new' in efac: school_prims.append(('m_glass_blue', (0.30, 0.40, 0.46), *efac['glass_new']))
             continue
+        lo, hi = g.min((0,1)), g.max((0,1))
+        if ((P > lo-10) & (P < hi+10)).all(1).any():
+            g, n = rail_cut.clear(g, n, P, offset, indices)
+            if not len(g): continue
+            up = n[:,1] > .3
         if m['cat'].startswith('INFRA'):
             acc['infra'][0].append(g.reshape(-1, 3)); acc['infra'][1].append(np.repeat(n, 3, 0)); continue
         k = 'wall%d' % (zlib.crc32(m['id'].encode()) % 3)  # stable across runs, unlike hash()
@@ -111,33 +165,16 @@ for ring in ('near', 'far'):
               + [('m_roof_metal', (0.64, 0.64, 0.62), *cat(acc['roof_' + ring]))])
 write_glb(os.path.join(OUT, 'glb/spcc_infra.glb'), [('m_stone', (0.60, 0.60, 0.58), *cat(acc['infra']))])
 
-# ---- terrain and ground classes (terrain_ext.py, 1 m grid)
-h = np.fromfile(os.path.join(KIT, 'height_1m.f32'), '<f4').reshape(GRID['rows'], GRID['cols'])
-(h - H0).astype('<f4').tofile(os.path.join(OUT, 'height.f32'))
-gc = np.fromfile(os.path.join(KIT, 'groundclass_1m.u8'), np.uint8).reshape(GRID['rows'], GRID['cols'])
-gc.tofile(os.path.join(OUT, 'gc.u8'))
-json.dump(GRID, open(os.path.join(OUT, 'grid.json'), 'w'))
-hat = lambda E, N: float(h[int(round(GRID['N1'] - N)), int(round(E - GRID['E0']))])
-
-# ---- Peak Tram: centreline traced on the orthophoto (2026-12-11), heights from the terrain, smoothed, rising south
-TRAM = [(834150, 815005), (834195, 815085), (834217, 815123), (834234, 815160), (834250, 815190), (834264, 815207), (834283, 815232),
-        (834300, 815258), (834311, 815276), (834323, 815292), (834336, 815310), (834348, 815325), (834362, 815348), (834390, 815395), (834430, 815440)]
-pts = []
-for (a, b), (c, d) in zip(TRAM[:-1], TRAM[1:]):
-    L = math.hypot(c - a, d - b); k = max(1, int(L / 2))
-    for i in range(k): pts.append((a + (c - a) * i / k, b + (d - b) * i / k))
-pts.append(TRAM[-1]); pts = np.array(pts)
-z = np.array([hat(E, N) for E, N in pts])
-z = np.convolve(np.pad(z, 6, mode='edge'), np.ones(13) / 13, 'valid')
-z = np.maximum.accumulate(z[::-1])[::-1] + 0.4  # never descends going south
-P = np.stack([pts[:, 0] - EC, z - H0, -(pts[:, 1] - NC)], 1)
-json.dump({'note': 'Peak Tram centreline, glb space (X, y, -Y), metres', 'points': P.round(2).tolist()}, open(os.path.join(OUT, 'tram.json'), 'w'))
 def ribbon(P, w, y0, y1):
     """a solid strip along P, width w, from y0 to y1 above the line (deck)"""
+    # Share both edge vertices at every bend, so the outside of a curve cannot open up.
+    tangent = np.gradient(P, axis=0)
+    sides = np.stack([-tangent[:, 2], np.zeros(len(P)), tangent[:, 0]], axis=1)
+    sides *= (w / 2) / np.linalg.norm(sides, axis=1, keepdims=True)
+    left, right = P - sides, P + sides
     tris = []
     for i in range(len(P) - 1):
-        a, b = P[i], P[i + 1]; d = b - a; s = np.array([-d[2], 0, d[0]]); s /= np.linalg.norm(s) + 1e-9; s *= w / 2
-        q = [a - s, a + s, b + s, b - s]
+        q = [left[i], right[i], right[i + 1], left[i + 1]]
         top = [p + [0, y1, 0] for p in q]; bot = [p + [0, y0, 0] for p in q]
         tris += [(top[0], top[1], top[2]), (top[0], top[2], top[3])]
         for j in (0, 1):  # the two sides
@@ -145,31 +182,9 @@ def ribbon(P, w, y0, y1):
             tris += [(bot[u], bot[v], top[v]), (bot[u], top[v], top[u])]
     T = np.array(tris, float); n = np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0]); n /= np.linalg.norm(n, axis=1, keepdims=True) + 1e-12
     return T.reshape(-1, 3), np.repeat(n, 3, 0)
-deck = ribbon(P, 4.2, -1.2, 0.0); rails = ribbon(P, 1.6, 0.0, 0.18)
-def box(c, fwd, w, hgt, L, y0=0):
-    """an oriented box: centre c (bottom centre), fwd unit vector along the track (may slope)"""
-    f = np.array(fwd, float); f /= np.linalg.norm(f); s = np.cross([0, 1, 0], f); s /= np.linalg.norm(s); u = np.cross(f, s)
-    corners = [c + f * (L / 2) * i + s * (w / 2) * j + u * (y0 + hgt * k) for i in (-1, 1) for j in (-1, 1) for k in (0, 1)]
-    F = [(0, 1, 3, 2), (4, 6, 7, 5), (0, 4, 5, 1), (2, 3, 7, 6), (0, 2, 6, 4), (1, 5, 7, 3)]
-    T = []
-    for a, b, cc, d in F: T += [(corners[a], corners[b], corners[cc]), (corners[a], corners[cc], corners[d])]
-    T = np.array(T); n = np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0]); n /= np.linalg.norm(n, axis=1, keepdims=True) + 1e-12
-    return T.reshape(-1, 3), np.repeat(n, 3, 0)
-# one tram (two cars coupled) beside the school, the other on the passing loop's far side: here just up the line
-cars = {'m_wall_red': [], 'm_plaster_white': [], 'm_plaque_black': []}
-def tram_at(i):
-    a, b = P[i - 8], P[i + 8]; f = b - a; c = P[i]
-    for off in (-7.0, 7.0):
-        cc = c + f / np.linalg.norm(f) * off
-        cars['m_wall_red'].append(box(cc + [0, 0.5, 0], f, 2.5, 1.2, 13.0))      # lower body
-        cars['m_plaque_black'].append(box(cc + [0, 1.7, 0], f, 2.46, 1.1, 12.6))  # window band
-        cars['m_plaster_white'].append(box(cc + [0, 2.8, 0], f, 2.5, 0.45, 13.0)) # roof
-near = int(np.argmin(np.hypot(P[:, 0] - (834274 - EC), P[:, 2] + (815215 - NC))))
-tram_at(near)
-prims = [('m_stone', (0.48, 0.47, 0.45), *deck), ('m_brick_grey', (0.30, 0.30, 0.31), *rails)]
-for k, rgb in (('m_wall_red', (0.62, 0.10, 0.10)), ('m_plaster_white', (0.92, 0.91, 0.88)), ('m_plaque_black', (0.10, 0.11, 0.13))):
-    prims.append((k, rgb, np.concatenate([a for a, _ in cars[k]]), np.concatenate([b for _, b in cars[k]])))
-write_glb(os.path.join(OUT, 'glb/spcc_tram.glb'), prims)
+# The car, sleepers and paired rails are placed on the same centreline by the walk renderer.
+deck = ribbon(P, 4.2 + 2*offset[:,None], -1.2, 0.0)
+write_glb(os.path.join(OUT, 'glb/spcc_tram.glb'), [('m_stone', (0.36, 0.34, 0.31), *deck)])
 
 # ---- trees: on vegetation cells, about one per 9 m (15 m on the added sheets), off building plans, kinds by place
 rng = np.random.default_rng(7)
@@ -186,10 +201,10 @@ for k in order:
     E, N = GRID['E0'] + i, GRID['N1'] - j
     r = rng.random()
     sp, H, R = ('camphor', 11 + 6 * rng.random(), 6 + 3 * rng.random()) if r < 0.45 else ('huai', 8 + 4 * rng.random(), 3.5 + 1.5 * rng.random()) if r < 0.85 else ('guihua', 4 + 2 * rng.random(), 2.2)
-    if np.min(np.hypot(TX - (E - EC), TY - (N - NC))) < R + 3.0: continue  # keep the tram corridor clear
+    if np.min(np.hypot(TX - (E - EC), TY - (N - NC)) - offset) < R + 5.0: continue  # keep the tram corridor clear
     if -18 - R < E - EC < 5 + R and -8 - R < N - NC < 14 + R: continue  # the 1927 courtyard stays open (preview choice, not surveyed)
     trees.append({'species': sp, 'site': [round(E - EC, 1), round(N - NC, 1)], 'size': {'H': round(H, 1), 'R': round(R, 1)}})
 json.dump({'trees': trees}, open(os.path.join(OUT, 'params_trees.json'), 'w'))
 json.dump([{'file': 'glb/%s.glb' % n, 't': [0, 0, 0], 'name': n} for n in ('spcc_school', 'spcc_city_near', 'spcc_city_far', 'spcc_infra', 'spcc_tram')], open(os.path.join(OUT, 'buildings.json'), 'w'), indent=1)
 print('trees', len(trees), {s: sum(t['species'] == s for t in trees) for s in ('camphor', 'huai', 'guihua')})
-print('tram points', len(P), 'tram near idx', near)
+print('tram points', len(P))

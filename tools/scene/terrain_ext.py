@@ -9,7 +9,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import gltfio
 Image.MAX_IMAGE_PIXELS = None
 OUT, SHEETS = sys.argv[1], sys.argv[2:]
-E0, E1, N0, N1 = 833750, 835250, 814400, 816150
+E0, E1, N0, N1 = 833350, 835250, 814400, 816150
 W, H = E1 - E0 + 1, N1 - N0 + 1
 
 def raster(dst, P, I, value=None, K=8):

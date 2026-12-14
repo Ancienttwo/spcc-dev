@@ -35,7 +35,10 @@ export function useWalk(canvas: React.RefObject<HTMLCanvasElement | null>) {
   const [stage, setStage] = useState<WalkStage>("loading");
   const [spots, setSpots] = useState<Spot[]>([]);
   const [place, setPlace] = useState<Location>();
-  const current = place?.room ?? spots.find((s) => s.id === place?.outside);
+  const current =
+    place?.tram && place.tram.state !== "board"
+      ? { id: "tram", zh: "山頂纜車", en: "Peak Tram" }
+      : (place?.room ?? spots.find((s) => s.id === place?.outside));
   const parts = useRef<{ scene: SceneApi; grid: WalkGrid } | null>(null);
   const walk = useRef<Walk | null>(null);
 
@@ -91,7 +94,10 @@ export function useWalk(canvas: React.RefObject<HTMLCanvasElement | null>) {
     };
   }, [start, teleport]);
 
-  const takePassage = useCallback(() => walk.current?.takePassage(), []);
+  const takePassage = useCallback(
+    (destination?: number) => walk.current?.takePassage(destination),
+    [],
+  );
   useEffect(() => {
     function key(e: KeyboardEvent) {
       if (

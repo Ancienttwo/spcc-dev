@@ -69,6 +69,7 @@ it("starts at the gate, moves to a selected spot and releases the walk on exit",
   window.__tsf = {
     ready: true,
     drawInside: () => {},
+    setTram: () => {},
     heightAt: () => 0,
     setEye: vi.fn(),
     tick: vi.fn(),

@@ -13,6 +13,7 @@ import {
   SPORTS,
   type Wing,
 } from "./walk/interior";
+import { nextView, stops, type TramStatus } from "./walk/tram";
 import { useWalk } from "./walk/useWalk";
 import { WALK_COPY } from "./walk/walkCopy";
 
@@ -148,6 +149,66 @@ function FloorGuide({
   );
 }
 
+function TramControls({
+  trip,
+  en,
+  action,
+  teleport,
+}: {
+  trip: TramStatus;
+  en: boolean;
+  action: (to?: number) => void;
+  teleport: (id: string) => void;
+}) {
+  const stop = stops[trip.destination];
+  if (!stop) return null;
+  const destination = en ? stop.en : stop.zh;
+  if (trip.state === "platform") {
+    const exit = stop.access;
+    return (
+      <section className="tram-platform">
+        <strong>
+          {destination} · {en ? "Choose destination" : "選擇目的地"}
+        </strong>
+        <div>
+          {stops.map((s, i) =>
+            i === trip.destination ? null : (
+              <button key={s.id} type="button" onClick={() => action(i)}>
+                {en ? s.en : s.zh}
+              </button>
+            ),
+          )}
+          <button type="button" onClick={() => teleport(exit ?? "back_gate")}>
+            {exit ? (en ? "Walk from here" : "接駁步行") : en ? "Back to school" : "返回校園"}
+          </button>
+        </div>
+      </section>
+    );
+  }
+  const riding = trip.state === "riding";
+  const views = {
+    inside: en ? "Inside" : "車廂視角",
+    front: en ? "Front view" : "車頭視角",
+    follow: en ? "Outside" : "車外視角",
+  };
+  return (
+    <>
+      {riding && (
+        <div className="walk-route">
+          {en ? "Peak Tram" : "山頂纜車"} → {destination} · {trip.seconds}s
+        </div>
+      )}
+      <button type="button" className="door-action" data-riding={riding} onClick={() => action()}>
+        <kbd>F</kbd>
+        {riding
+          ? views[nextView[trip.view]]
+          : (en ? "Walk to " : "步行接駁 · ") + destination + (en ? " station" : "站")}
+        <Icon name="next" />
+      </button>
+    </>
+  );
+}
+
 export function WalkPage() {
   const canvas = useRef<HTMLCanvasElement>(null);
   const { lang, en } = useLanguage();
@@ -218,8 +279,11 @@ export function WalkPage() {
                 {home}
               </Panel>
             </div>
+            {place?.tram && (
+              <TramControls teleport={teleport} trip={place.tram} en={en} action={takePassage} />
+            )}
             {place?.passage && (
-              <button type="button" className="door-action" onClick={takePassage}>
+              <button type="button" className="door-action" onClick={() => takePassage()}>
                 <kbd>F</kbd>
                 {en ? place.passage.en : place.passage.zh}
                 <Icon name="next" />
@@ -248,7 +312,7 @@ export function WalkPage() {
                 {en ? "Facing stairs · Left up / Right down" : "面向樓梯　左上 · 右下"}
               </div>
             )}
-            <Controls en={en} />
+            {current.id !== "tram" && <Controls en={en} />}
           </>
         )}
       </div>

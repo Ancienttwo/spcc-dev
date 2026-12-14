@@ -15,6 +15,7 @@ import { culmFragment, growBamboo, growColumn, growLotus, growTiered, growWillow
 import { createRiver } from './water.js';
 import { addFootprint, heightAt, paint, setZones, START, zoneAt } from './world.js';
 import { interiorView } from './interior.js';
+import { peakTram } from './peakTram.js';
 import { addPortico } from './portico.js';
 import { addTreeLod } from './treeLod.js';
 import { TSF_LOOK } from './look.js';
@@ -36,8 +37,8 @@ const say = (zh, en) => {
   $('loading').textContent = params.get('lang') === 'en' ? en : zh;
 };
 
-const EXTENT = 1500;
-const GROUND = { extent: EXTENT, extentRes: 1024, centre: [185, 80] };
+const EXTENT = 1920;
+const GROUND = { extent: EXTENT, extentRes: 1280, centre: [0, 80] };
 
 const canvas = $('view');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance', preserveDrawingBuffer: params.get('capture') === '1' });
@@ -398,6 +399,9 @@ async function addGlb(g, t, index, keep) {
 say('正在繪製校舍和樹木…', 'Drawing the campus and trees…');
 await Promise.all(list.map((b, i) => addGlb(loaded[i], b.t, i)));
 if (list.some((b) => b.name === 'spcc_school')) addPortico(site, celFor, shadowCasters, SUN_LAYER);
+const tramLine = await (await fetch(base + 'tram.json')).json();
+const setTram = peakTram(site, celFor, tramLine, setEye, canvas);
+setTram({ from: 0, to: 0, progress: 1, view: null });
 mark('buildings');
 
 // ---------------------------------------------------------------- ?figures=1: characters and statues for a colour check
@@ -1039,4 +1043,4 @@ if (people.father) standPerson('father', 16.3, -12.6, Math.atan2(1.7, 2.4), 1.2)
 if (people.mother) standPerson('mother', 19.8, -12.8, Math.atan2(-1.8, 2.6), 2.1);
 tick(1 / 30);
 $('loading').style.display = 'none';
-window.__tsf = { drawInside, relight: (h) => { sky.setHour(h); cast(sky.sunDir); sunShadow(sky.sunDir); }, ready: true, timings, renderer, scene, camera, field, frame, sky, setView, setEye, heightAt, makeStudent, tick, people: () => Object.keys(people), info: () => renderer.info };
+window.__tsf = { setTram, drawInside, relight: (h) => { sky.setHour(h); cast(sky.sunDir); sunShadow(sky.sunDir); }, ready: true, timings, renderer, scene, camera, field, frame, sky, setView, setEye, heightAt, makeStudent, tick, people: () => Object.keys(people), info: () => renderer.info };
