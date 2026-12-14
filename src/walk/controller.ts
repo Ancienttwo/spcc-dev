@@ -68,7 +68,10 @@ export class Walk {
     const s = this.grid.spot(id);
     this.pos = { X: s.at[0], Y: s.at[1] };
     this.facing = headingOf({ X: s.face[0], Y: s.face[1] });
-    this.orbit.heading = this.facing;
+    this.orbit.pitch = 0.28;
+    this.orbit.arrival = id === "front_gate" ? 1 : 0;
+    this.orbit.heading = this.facing + this.orbit.arrival * 0.17;
+    this.facing = this.orbit.heading;
   }
 
   /** one frame: read the player (or the move given), walk, pose, place the camera, draw */
@@ -78,7 +81,11 @@ export class Walk {
       this.orbit.heading += turn.heading;
       this.orbit.pitch = clampPitch(this.orbit.pitch + turn.pitch);
     }
-    this.walk(dt, ask ?? this.input?.read() ?? STILL);
+    const movement = ask ?? this.input?.read() ?? STILL;
+    const active = movement.forward || movement.right || turn?.heading || turn?.pitch;
+    const amount = this.orbit.arrival;
+    if (amount && (active || amount < 1)) this.orbit.arrival = Math.max(0, amount - dt);
+    this.walk(dt, movement);
     this.draw(dt);
   }
 

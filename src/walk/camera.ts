@@ -7,7 +7,7 @@ export const PITCH_MIN = -0.25; // radians; negative looks up from below the hea
 export const PITCH_MAX = 1.2;
 const GROUND_CLEAR = 0.4;
 
-export type Orbit = { heading: number; pitch: number };
+export type Orbit = { heading: number; pitch: number; arrival?: number };
 
 export function clampPitch(p: number): number {
   return Math.min(PITCH_MAX, Math.max(PITCH_MIN, p));
@@ -19,10 +19,19 @@ export function followView(
   orbit: Orbit,
   ground: (X: number, Y: number) => number,
 ) {
-  const target = { X: feet.X, Y: feet.Y, h: feet.h + EYE_HEIGHT };
-  const back = Math.cos(orbit.pitch) * DISTANCE;
+  // At the gate the camera opens wide over one shoulder, then settles behind
+  // the student as they move. Keep clearance under the whole transition.
+  const amount = orbit.arrival ?? 0;
+  const distance = DISTANCE + amount * 2.75;
+  const target = {
+    X: feet.X + 1.51 * amount * Math.cos(orbit.heading),
+    Y: feet.Y - 1.51 * amount * Math.sin(orbit.heading),
+    h: feet.h + EYE_HEIGHT + 0.78 * amount,
+  };
+  const pitch = orbit.pitch - 0.28 * amount;
+  const back = Math.cos(pitch) * distance;
   const X = target.X - Math.sin(orbit.heading) * back;
   const Y = target.Y - Math.cos(orbit.heading) * back;
-  const h = Math.max(target.h + Math.sin(orbit.pitch) * DISTANCE, ground(X, Y) + GROUND_CLEAR);
+  const h = Math.max(target.h + Math.sin(pitch) * distance, ground(X, Y) + GROUND_CLEAR);
   return { eye: { X, Y, h }, target };
 }
