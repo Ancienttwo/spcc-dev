@@ -17,3 +17,498 @@
     @apply m-0 bg-paper font-serif text-ink;
   }
 }
+
+:root {
+  --night: #0d2423;
+  --ivory: #fff7e5;
+  --gold: #f5cd8a;
+  --glass: rgb(13 36 35 / 92%);
+  --hairline: 1px solid rgb(255 247 229 / 36%);
+  --display: "Noto Serif TC", "Songti TC", "PMingLiU", "Times New Roman", serif;
+}
+.arrival,
+.walk {
+  background-color: var(--night);
+  color: var(--ivory);
+  font-family: system-ui, sans-serif;
+}
+button,
+a {
+  cursor: pointer;
+}
+button,
+a,
+.spot svg {
+  transition:
+    color 150ms,
+    background-color 150ms;
+}
+button:focus-visible,
+a:focus-visible {
+  outline: 3px solid var(--gold);
+  outline-offset: 4px;
+}
+.arrival,
+.load-screen {
+  background-image:
+    linear-gradient(to top, #0a181bf5, transparent 23%),
+    linear-gradient(to bottom, #181d2077, transparent 18%),
+    linear-gradient(90deg, #081f20ed, #0b2121b6 23%, #14212052 45%, transparent 65%),
+    url("/macdonnell.webp");
+  background-size: cover;
+  background-position: center;
+}
+.arrival {
+  display: flex;
+  min-height: 100svh;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 3rem;
+  padding: 4.2vh 4.7vw;
+}
+.arrival-bar,
+.invitation nav,
+.wordmark,
+.language,
+.enter,
+.choose-link,
+.hud,
+.hud-button,
+.landmark,
+.keys,
+.spot,
+.panel header,
+.student-picker div {
+  display: flex;
+  align-items: center;
+}
+.arrival-bar,
+.panel header {
+  justify-content: space-between;
+  gap: 1rem;
+}
+.wordmark {
+  font: bold 1.9rem var(--display);
+  letter-spacing: 0.035em;
+}
+.wordmark span {
+  border-left: var(--hairline);
+  padding: 0.15rem 0 0.15rem 1.15rem;
+  margin-left: 1rem;
+  font:
+    500 0.82rem system-ui,
+    sans-serif;
+  text-transform: uppercase;
+  letter-spacing: 0.23em;
+}
+.language,
+.hud-button {
+  border: var(--hairline);
+  border-radius: 2rem;
+  background: var(--glass);
+}
+.language button {
+  min-height: 44px;
+  width: 3.75rem;
+  font-size: 0.88rem;
+  color: #e2e1d6;
+}
+.language :where(button)[aria-pressed="true"] {
+  color: var(--gold);
+  font-weight: 700;
+}
+.language :where(button) + button {
+  position: relative;
+}
+.language :where(button) + button::before {
+  position: absolute;
+  top: 30%;
+  height: 40%;
+  left: 0;
+  content: "";
+  border-left: var(--hairline);
+}
+.invitation {
+  text-shadow: 0 2px 18px #06171866;
+}
+.invitation p {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  color: var(--gold);
+  font-size: 0.95rem;
+  letter-spacing: 0.12em;
+  font-weight: 500;
+}
+.invitation p::before {
+  content: "";
+  width: 2.6rem;
+  border-top: 2px solid;
+}
+.invitation h1 {
+  font: 700 clamp(3.4rem, 6vw, 6.75rem) / 1.28 var(--display);
+  letter-spacing: 0.045em;
+  margin: 0.23em 0 0.06em -0.055em;
+}
+.arrival:where(:lang(en)) h1 {
+  font-size: clamp(3rem, 5vw, 5.25rem);
+  letter-spacing: 0;
+}
+.invitation > div {
+  font: 400 clamp(1.45rem, 2.45vw, 2.65rem) var(--display);
+  letter-spacing: 0.04em;
+}
+.invitation nav {
+  gap: 2.2rem;
+  margin-top: clamp(2rem, 7vh, 5rem);
+  flex-wrap: wrap;
+}
+.enter,
+.student-picker button {
+  justify-content: center;
+  gap: 2.8rem;
+  background: #fae8c7;
+  border-radius: 0.32rem;
+  padding: 1rem 1.6rem;
+  color: var(--night);
+  font-size: 1.1rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-shadow: none;
+}
+.enter svg {
+  width: 1.85rem;
+  height: 1.85rem;
+}
+.choose-link {
+  min-height: 48px;
+  gap: 0.7rem;
+  letter-spacing: 0.065em;
+}
+.about {
+  text-align: left;
+  font-size: 0.86rem;
+  min-height: 44px;
+}
+.about:hover,
+.panel a,
+.student-picker a,
+.load-screen a {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+#credits {
+  font-size: 0.74rem;
+  text-align: right;
+  text-shadow: 0 1px 4px #000;
+  pointer-events: none;
+}
+.panel,
+.student-picker {
+  width: min(26rem, 92vw);
+  border: var(--hairline);
+  border-radius: 0.8rem;
+  padding: 1.5rem;
+  color: var(--ivory);
+  background: var(--night);
+  box-shadow: 0 1rem 3rem #071a1966;
+}
+.panel {
+  margin: auto;
+  max-height: 88dvh;
+}
+.panel::backdrop {
+  background: #0519198c;
+}
+.panel h2,
+.student-picker h1,
+.load-screen h1 {
+  font: bold 1.55rem var(--display);
+}
+.panel header {
+  margin-bottom: 0.7rem;
+}
+.panel :where(header) button {
+  padding: 0.7rem;
+  margin-right: -0.7rem;
+}
+.panel section + section {
+  margin-top: 1.4rem;
+}
+.panel p {
+  margin: 0.7rem 0;
+  font-size: 0.95rem;
+  line-height: 1.7;
+}
+.panel h3 {
+  font-weight: bold;
+  color: var(--gold);
+}
+.spot {
+  width: 100%;
+  gap: 0.6rem;
+  padding: 0.95rem 0;
+  border-top: var(--hairline);
+}
+.spot small {
+  opacity: 0.82;
+}
+.spot svg {
+  margin-left: auto;
+}
+.walk,
+.load-screen,
+#view {
+  position: fixed;
+  inset: 0;
+}
+.walk {
+  user-select: none;
+}
+#view {
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+}
+.walk::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0;
+  height: min(10rem, 26vh);
+  pointer-events: none;
+  background: linear-gradient(to top, #081718e0, transparent);
+}
+.load-screen:not([hidden]) {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 1rem;
+  text-align: center;
+  padding: 1rem;
+  background-color: #193332ae;
+  background-blend-mode: multiply;
+}
+.student-picker {
+  position: absolute;
+  left: 50%;
+  bottom: 12%;
+  transform: translateX(-50%);
+  text-align: center;
+  background: var(--glass);
+}
+.student-picker div {
+  gap: 0.75rem;
+  margin: 1.2rem 0;
+}
+.student-picker button {
+  flex: 1;
+  padding: 0.8rem 0;
+  font-size: 1rem;
+}
+.enter:hover,
+.student-picker button:hover {
+  background: var(--ivory);
+}
+.choose-link:hover,
+.about:hover,
+.panel a,
+.spot:hover,
+.spot[aria-current] {
+  color: var(--gold);
+}
+.student-picker a {
+  font-size: 0.88rem;
+}
+.hud {
+  position: absolute;
+  inset: max(1.8rem, env(safe-area-inset-top)) 2.4vw auto;
+  gap: 0.7rem;
+  align-items: flex-start;
+  pointer-events: none;
+}
+.hud > * {
+  pointer-events: auto;
+}
+.hud-button {
+  height: 3rem;
+  min-width: 3rem;
+  gap: 0.65rem;
+  justify-content: center;
+}
+.hud-button:has(span) {
+  padding: 0 1.2rem;
+}
+.hud-button:hover {
+  background: #254a42;
+}
+.landmark {
+  gap: 0.85rem;
+  margin-right: auto;
+  border: var(--hairline);
+  border-radius: 0.45rem;
+  padding: 0.7rem 1.1rem;
+  background: var(--glass);
+}
+.landmark svg,
+.hud-button:has(span) svg {
+  color: var(--gold);
+}
+.landmark strong {
+  display: block;
+  font: bold 1.25rem var(--display);
+  letter-spacing: 0.075em;
+}
+.landmark small {
+  font-size: 0.8rem;
+}
+.walk #credits,
+.hints {
+  position: absolute;
+  z-index: 1;
+  bottom: max(2.3rem, env(safe-area-inset-bottom));
+  pointer-events: none;
+}
+.walk #credits {
+  right: 2.8vw;
+  max-width: 52%;
+}
+.hints {
+  left: 2.8vw;
+  font-size: 0.94rem;
+  text-shadow: 0 1px 3px #081718;
+}
+.keys {
+  gap: 0.65rem;
+}
+.keys kbd {
+  padding: 0.25rem 0.75rem;
+  border-radius: 0.3rem;
+  background: #0c23259c;
+  border: var(--hairline);
+  font:
+    500 0.9rem system-ui,
+    sans-serif;
+}
+.keys kbd:not(:first-child) {
+  margin-left: 0.75rem;
+}
+.touch-help {
+  display: none;
+}
+@media (pointer: coarse) {
+  .touch-help {
+    display: block;
+  }
+  .keys {
+    display: none;
+  }
+}
+@media (max-width: 1000px) {
+  footer.arrival-bar {
+    flex-direction: column;
+    align-items: start;
+    gap: 0;
+  }
+  #credits {
+    text-align: left;
+  }
+  .walk #credits {
+    left: 2.8vw;
+    bottom: max(0.7rem, env(safe-area-inset-bottom));
+    max-width: initial;
+  }
+  .hints {
+    bottom: calc(3.2rem + env(safe-area-inset-bottom));
+  }
+}
+@media (max-width: 680px) {
+  .arrival {
+    min-height: 100dvh;
+    padding: max(1.3rem, env(safe-area-inset-top)) 5vw max(1rem, env(safe-area-inset-bottom));
+    background-position: 70% center;
+    background-image:
+      linear-gradient(to top, #081b1dfa, #081b1dbe 38%, transparent 72%, #081b1d88),
+      url("/macdonnell.webp");
+  }
+  .wordmark {
+    font-size: 1.42rem;
+  }
+  .wordmark span {
+    font-size: 0.64rem;
+    letter-spacing: 0.14em;
+    margin-left: 0.6rem;
+    padding-left: 0.6rem;
+  }
+  .language button {
+    width: 2.85rem;
+  }
+  .invitation {
+    margin-top: auto;
+  }
+  .invitation h1 {
+    font-size: 10vw;
+  }
+  .arrival:where(:lang(en)) h1 {
+    font-size: 9.5vw;
+  }
+  .invitation p {
+    font-size: 0.78rem;
+    letter-spacing: 0.07em;
+  }
+  .invitation nav {
+    gap: 0.65rem 1.4rem;
+    margin-top: 1.6rem;
+  }
+  .enter {
+    gap: 1.2rem;
+    padding: 0.85rem 1.1rem;
+    font-size: 1rem;
+  }
+  .about,
+  #credits,
+  .landmark small {
+    font-size: 0.69rem;
+  }
+  .hud {
+    top: max(0.8rem, env(safe-area-inset-top));
+    gap: 0.4rem;
+  }
+  .landmark {
+    padding: 0.6rem 0.7rem;
+    gap: 0.4rem;
+  }
+  .landmark strong {
+    font-size: 1rem;
+  }
+  .hud-button:has(span) {
+    padding: 0;
+  }
+  .hud-button span {
+    display: none;
+  }
+  .hints {
+    font-size: 0.78rem;
+  }
+  .keys {
+    gap: 0.25rem;
+  }
+  .keys kbd {
+    font-size: 0.72rem;
+    padding: 0.25rem;
+  }
+}
+@media (max-height: 475px) {
+  .arrival {
+    gap: 1rem;
+  }
+  .student-picker {
+    padding: 0.75rem;
+    bottom: 22%;
+  }
+  .student-picker div {
+    margin: 0.6rem 0;
+  }
+  .hints {
+    display: none;
+  }
+}

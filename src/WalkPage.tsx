@@ -1,86 +1,92 @@
 import { useRef } from "react";
+import { Credits, Destinations, Icon, Panel, useLanguage } from "./Campus";
 import { siteCopy } from "./site";
-import type { StudentKind } from "./walk/sceneApi";
 import { useWalk } from "./walk/useWalk";
 import { WALK_COPY } from "./walk/walkCopy";
 
-export const SCENE_CREDITS =
-  "渲染基於 Painted Valley © 2026 Patch（MIT）· three.js（MIT）" +
-  " · 三維數據 © 香港特別行政區政府 地政總署";
-
-const KINDS: readonly StudentKind[] = ["boy", "girl"];
-const PANEL = "rounded bg-paper/90 px-4 py-3 text-ink shadow";
-
-function Chooser({ onPick }: Readonly<{ onPick: (k: StudentKind) => void }>) {
+function Controls({ en }: { en: boolean }) {
   return (
-    <div className="fixed inset-0 grid place-items-center">
-      <div className={`${PANEL} text-center`}>
-        <p className="m-0 mb-3">{WALK_COPY.choose}</p>
-        <div className="flex gap-3">
-          {KINDS.map((k) => (
-            <button
-              key={k}
-              type="button"
-              className="rounded border border-rule bg-paper px-5 py-2"
-              onClick={() => onPick(k)}
-            >
-              {WALK_COPY.kinds[k]}
-            </button>
-          ))}
-        </div>
+    <div className="hints">
+      <div className="keys">
+        <kbd>W A S D</kbd>
+        {en ? "Move" : "移動"}
+        <kbd>Shift</kbd>
+        {en ? "Run" : "跑步"}
+        <kbd>{en ? "Drag" : "拖動"}</kbd>
+        {en ? "Look around" : "轉動視角"}
       </div>
-    </div>
-  );
-}
-
-function SpotMenu({
-  spots,
-  onGo,
-}: Readonly<{ spots: { id: string; zh: string; en: string }[]; onGo: (id: string) => void }>) {
-  return (
-    <div className={`fixed top-2 left-2 text-sm ${PANEL}`}>
-      <label className="flex items-center gap-2">
-        {WALK_COPY.goTo}
-        <select
-          className="rounded border border-rule bg-paper px-1 py-0.5"
-          value=""
-          onChange={(e) => e.target.value && onGo(e.target.value)}
-        >
-          <option value="">…</option>
-          {spots.map((s) => (
-            <option key={s.id} value={s.id}>
-              {s.zh} · {s.en}
-            </option>
-          ))}
-        </select>
-      </label>
-      <p className="m-0 mt-1 hidden text-xs text-ink-soft sm:block">{WALK_COPY.help}</p>
+      <div className="touch-help">
+        {en
+          ? "Left thumb to move · Drag on the right to look"
+          : "左側滑動移動　·　右側拖動轉動視角"}
+      </div>
     </div>
   );
 }
 
 export function WalkPage() {
   const canvas = useRef<HTMLCanvasElement>(null);
-  const { stage, spots, start, teleport } = useWalk(canvas);
+  const { lang, en } = useLanguage();
+  const { stage, spots, start, teleport, current } = useWalk(canvas);
+  const home = <a href={en ? "/?lang=en" : "/"}>{en ? "Back to home" : "返回首頁"}</a>;
   return (
-    <div className="fixed inset-0 touch-none overflow-hidden bg-sky select-none">
-      <canvas id="view" ref={canvas} className="block h-full w-full" />
-      <div id="loading" className="fixed inset-0 grid place-items-center bg-sky">
-        {siteCopy("zh-Hant").title}
-      </div>
+    <main className="walk" lang={lang}>
+      <canvas id="view" ref={canvas} aria-label={siteCopy(lang).title} />
       <div id="walk-ui">
-        {stage === "choose" && <Chooser onPick={(k) => start(k)} />}
-        {stage === "walking" && <SpotMenu spots={spots} onGo={teleport} />}
+        <div className="load-screen" hidden={stage !== "loading"} role="status">
+          <h1>{siteCopy(lang).title}</h1>
+          <p id="loading">{en ? "Loading campus…" : "正在載入校園…"}</p>
+        </div>
         {stage === "failed" && (
-          <div className={`fixed inset-x-2 top-2 ${PANEL}`}>{WALK_COPY.failed}</div>
+          <div className="load-screen" role="alert">
+            <p>{WALK_COPY.failed}</p>
+            <button type="button" className="enter" onClick={() => location.reload()}>
+              {en ? "Retry" : "重新載入"}
+            </button>
+            {home}
+          </div>
+        )}
+        {stage === "choose" && (
+          <div className="student-picker">
+            <h1>{en ? "Choose a student" : "選一位學生"}</h1>
+            <div>
+              {(["boy", "girl"] as const).map((kind) => (
+                <button key={kind} type="button" onClick={() => start(kind)}>
+                  {WALK_COPY.kinds[kind]}
+                </button>
+              ))}
+            </div>
+            {home}
+          </div>
+        )}
+        {stage === "walking" && current && (
+          <>
+            <div className="hud">
+              <div className="landmark" aria-live="polite">
+                <Icon name="pin" />
+                <div>
+                  <strong>{en ? current.en : current.zh}</strong>
+                  <small>
+                    {current.id === "front_gate" && (en ? "MacDonnell Road · " : "麥當勞道 · ")}
+                    {en ? current.zh : current.en}
+                  </small>
+                </div>
+              </div>
+              <Destinations spots={spots} current={current.id} onGo={teleport} en={en} />
+              <Panel
+                label={en ? "Walk menu" : "漫遊選單"}
+                className="hud-button"
+                trigger={<Icon name="menu" />}
+              >
+                <p>{en ? WALK_COPY.helpEn : WALK_COPY.help}</p>
+                {home}
+              </Panel>
+            </div>
+            <Controls en={en} />
+          </>
         )}
       </div>
-      <div
-        id="credits"
-        className="pointer-events-none fixed right-2 bottom-1.5 text-right font-sans text-[10px] leading-snug text-white/85 [text-shadow:0_0_3px_rgb(0_0_0/0.55)]"
-      >
-        {SCENE_CREDITS}
-      </div>
-    </div>
+      <Credits lang={lang} />
+    </main>
   );
 }

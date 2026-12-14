@@ -89,6 +89,16 @@ describe("Given the follow camera behind the student", () => {
     expect(eye.h).toBeCloseTo(EYE_HEIGHT);
   });
 
+  it("keeps the student in view when the gate is framed in portrait", () => {
+    const aspect = 390 / 844;
+    const feet = { X: 0, Y: 0, h: 0 };
+    const orbit = { heading: 0, pitch: 0.28, arrival: 1 };
+    const { eye, target } = followView(feet, orbit, flat, aspect);
+    const halfWidth = Math.abs(eye.Y) * Math.tan((55 * Math.PI) / 360) * aspect;
+    expect(Math.abs(target.X) + 0.3).toBeLessThan(halfWidth);
+    expect(target.X).toBeLessThan(followView(feet, orbit, flat).target.X);
+  });
+
   it("When the camera is tilted down, Then it rises above the student", () => {
     const { eye } = followView({ X: 0, Y: 0, h: 0 }, { heading: 0, pitch: PITCH_MAX }, flat);
     expect(eye.h).toBeGreaterThan(EYE_HEIGHT + 3);

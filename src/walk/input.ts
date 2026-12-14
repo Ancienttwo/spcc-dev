@@ -18,7 +18,10 @@ export class WalkInput {
   private readonly off: Array<() => void> = [];
 
   constructor(private readonly el: HTMLElement) {
-    this.on(window, "keydown", (e) => this.keys.add((e as KeyboardEvent).code));
+    this.on(window, "keydown", (e) => {
+      if (!(e.target instanceof Element && e.target.closest("dialog")))
+        this.keys.add((e as KeyboardEvent).code);
+    });
     this.on(window, "keyup", (e) => this.keys.delete((e as KeyboardEvent).code));
     this.on(window, "blur", () => this.keys.clear());
     this.on(el, "pointerdown", (e) => this.down(e as PointerEvent));
