@@ -390,14 +390,20 @@ def standing_pose(rest, stance):
     return shift, rotations
 
 
+# Cycle distance in metres and fraction of upper-body sway retained from the clip.
+STUDENT_GAITS = {"boy": (1.32, 1.0), "girl": (1.24, .29)}
+TORSO = {"root", "pelvis", "spine_01", "spine_02", "spine_03", "neck_01", "head", "clavicle_l", "clavicle_r"}
+
+
 class WalkFit(NamedTuple):
     stride: float
     toe: float
     heel: float
+    sway: float
 
 
 def student_walk(rest, pelvis, phase, fit):
-    """Match the formal clip's torso to a lower swing and a rolling foot plant."""
+    """Match the source clip's torso to a lower swing and a rolling foot plant."""
     def smooth(t):
         t = min(1, max(0, t))
         return t * t * (3 - 2 * t)
@@ -479,6 +485,13 @@ def bake(src, rig, act, name, k, shift=0, stance=None, walk_fit=None):
                 rotations[b.name] = rot
             else:
                 rot = clip_rotation(sp, b.name, name)
+            # Reduce the lateral weight transfer before solving the legs so the
+            # planted shoes stay fixed and the skirt follows the adjusted hips.
+            if walk_fit and walk_fit.sway < 1 and b.name in TORSO:
+                if b.name in ("root", "pelvis"):
+                    head.x *= walk_fit.sway
+                base = rest[b.name].to_quaternion()
+                rot = base.slerp(rot.to_quaternion(), walk_fit.sway).to_matrix().to_4x4()
             if stance and b.name in reference:
                 rot = (sp.to_3x3() @ reference[b.name]).to_4x4() @ rot
             pose[b.name] = Matrix.Translation(head) @ rot
@@ -578,9 +591,10 @@ def main():
         lift = 0.03 if name == "run" else 0.012
         shift = 0 if name == "idle" else landing(src, acts[name], lift)
         walk_fit = None
-        if role == "boy" and name == "walk":
+        if role in STUDENT_GAITS and name == "walk":
+            cycle, sway = STUDENT_GAITS[role]
             sole = [v.co.y for v in mesh.data.vertices if v.co.z < .04 * h]
-            walk_fit = WalkFit(1.32, min(sole), max(sole))
+            walk_fit = WalkFit(cycle, min(sole), max(sole), sway)
         feet = bake(src, rig, acts[name], name, k, shift, stance if name == "idle" else None, walk_fit)
         if name != "idle":
             strides[name] = walk_fit.stride if walk_fit else stride(feet, lift)

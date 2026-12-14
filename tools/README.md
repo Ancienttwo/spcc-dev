@@ -69,8 +69,9 @@ choose a cut just below its hem. The mesh below that cut identifies the legs by 
 bones on the pelvis move the skirt panels around the knees and trailing calves. These are baked into each
 clip, with no cloth simulation in the browser.
 
-The boy keeps the torso of the formal walk. His feet roll from heel to toe along a 1.32 m cycle
-with a lower swing and opposing arm motion. For the other walks and all runs the script measures
+Both students roll from heel to toe with a low swing and opposing arm motion. The girl retains
+29% of the source torso rotation and lateral hip movement. The rig solves the legs after this adjustment
+so the supporting foot stays planted. For adult walks and all runs the script measures
 the cycle distance from the planted foot. It aligns the left foot contact near a quarter cycle
 and writes both distances to the scene extras (`walk_stride`, `run_stride`).
 The walk page does not play walk and run on the clock: it moves them on by the distance the student really
@@ -86,7 +87,7 @@ python -I tools/characters/rig_m2m.py -- assets/people/source/spcc_girl_tripo.gl
 | Person    | Height | Skirt from | Clips (idle, walk, run)         | Strides (walk, run) |
 | --------- | ------ | ---------- | ------------------------------- | ------------------- |
 | boy       | 1.66 m | none       | idle-a, walk-formal, run-female | 1.320 m, 2.698 m    |
-| girl      | 1.60 m | 0.25       | idle-a, walk-female, run-female | 1.036 m, 2.588 m    |
+| girl      | 1.60 m | 0.25       | idle-a, walk-female, run-female | 1.240 m, 2.588 m    |
 | principal | 1.58 m | 0.28       | idle-a, walk-female, run-female | 1.001 m, 2.528 m    |
 | father    | 1.72 m | none       | idle-a, walk-formal, run-female | 1.206 m, 3.203 m    |
 | mother    | 1.60 m | 0.265      | idle-a, walk-female, run-female | 1.064 m, 2.553 m    |
