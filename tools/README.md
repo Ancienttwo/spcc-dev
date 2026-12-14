@@ -78,8 +78,8 @@ python -I tools/characters/rig_student.py -- <tripo.glb> data/build/scene/people
 | father    | 1.72 m | —          |
 | mother    | 1.60 m | 0.265      |
 
-The models are not in git: their terms of use have not been checked for a public repo yet. The pack step
-serves whatever is in `data/build/scene/people/` as `people/`; without it the walk draws the stand-in
+The Tripo source meshes and the rigged models are in `assets/people/` (see its README; check Tripo's terms
+before the repo goes public). The pack step serves whatever is in `data/build/scene/people/` as `people/`; without it the walk draws the stand-in
 student from PR 5. The principal and the parents stand at the MacDonnell Road front gate.
 
 ## Download budget
