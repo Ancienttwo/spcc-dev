@@ -11,6 +11,8 @@ export type SceneStudent = {
    */
   pose(phase: number, amount: number, run: number): void;
   hide(): void;
+  /** metres one walk cycle and one run cycle (two steps each) cover; the clips are made for these */
+  strides: { walk: number; run: number };
 };
 
 export type SceneApi = {

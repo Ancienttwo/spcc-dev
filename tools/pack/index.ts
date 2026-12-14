@@ -40,7 +40,7 @@ async function packGlbs(raw: string, out: string) {
   }
 }
 
-// The rigged people (Tripo models, not in git) are optional: without <raw>/people the walk draws a stand-in student.
+// The rigged people (assets/people/rigged, copied into <raw>/people) are optional: without <raw>/people the walk draws a stand-in student.
 async function packPeople(raw: string, out: string) {
   const dir = join(raw, "people");
   if (

@@ -54,29 +54,31 @@ run: points that must be reachable from a named spot, and points that must stay 
 ## People
 
 The two students, the principal and two parents are Tripo models made from drawn references (no school
-crest or name on them), then rigged in Blender by `tools/characters/rig_student.py`: a 19-bone skeleton,
-weights from bone distance, and three clips at 60 fps (`idle`, `walk` at 1.4 m/s, `run` at 3.6 m/s, the
-walk's own speeds). A skirt height makes a skirt follow the hips instead of splitting with the legs.
+crest or name on them), then rigged in Blender by `tools/characters/rig_m2m.py` on the Mesh2Motion human
+skeleton (66 bones, CC0, in `vendor/mesh2motion`). The skeleton is fitted to each body, weights come from bone
+distance, and Mesh2Motion's clips are copied on: `idle-a` for everyone, `walk-female` and `run-female` for the
+girl, the principal and the mother, `walk-formal` and `run-female` for the boy and the father. A skirt height
+makes a skirt follow the hips instead of splitting with the legs.
 
-`walk` and `run` come from `tools/characters/gait.py`: each is one stride (1.15 m walking, 2.2 m running),
-with the ankle planted while the foot is down, rolling onto the toes, and the hips as high as the legs
-reach; the thigh and knee come from two-bone IK for that person's height. The walk page does not play them
-on the clock: it moves them on by the distance the student really walked, so the feet keep to the ground at
-any speed and against walls, and walk and run stay in step while one turns into the other. The strides are
-also in `src/walk/controller.ts` (`WALK_STRIDE`, `RUN_STRIDE`); change both together.
+The script turns walk and run so the left foot lands a quarter of the way into each cycle, measures the metres
+one cycle covers from the planted foot, and writes them to the glb's scene extras (`walk_stride`, `run_stride`).
+The walk page does not play walk and run on the clock: it moves them on by the distance the student really
+walked over those strides, so the feet keep to the ground at any speed and against walls, and walk and run stay
+in step while one turns into the other.
 
 ```sh
 # Blender 5.3 as a Python module (pip install bpy==5.3.0); one run per person
-python -I tools/characters/rig_student.py -- <tripo.glb> data/build/scene/people/spcc_girl.glb 1.60 0.25 --texture=2048
+python -I tools/characters/rig_m2m.py -- assets/people/source/spcc_girl_tripo.glb data/build/scene/people/spcc_girl.glb \
+  1.60 0.25 vendor/mesh2motion/human --clips=idle-a,walk-female,run-female
 ```
 
-| Person    | Height | Skirt from |
-| --------- | ------ | ---------- |
-| boy       | 1.66 m | —          |
-| girl      | 1.60 m | 0.25       |
-| principal | 1.58 m | 0.28       |
-| father    | 1.72 m | —          |
-| mother    | 1.60 m | 0.265      |
+| Person    | Height | Skirt from | Clips (idle, walk, run)         | Strides (walk, run) |
+| --------- | ------ | ---------- | ------------------------------- | ------------------- |
+| boy       | 1.66 m | none       | idle-a, walk-formal, run-female | 1.15 m, 2.73 m      |
+| girl      | 1.60 m | 0.25       | idle-a, walk-female, run-female | 1.12 m, 2.65 m      |
+| principal | 1.58 m | 0.28       | idle-a, walk-female, run-female | 1.04 m, 2.64 m      |
+| father    | 1.72 m | none       | idle-a, walk-formal, run-female | 1.18 m, 2.87 m      |
+| mother    | 1.60 m | 0.265      | idle-a, walk-female, run-female | 1.12 m, 2.65 m      |
 
 For an already rigged Tripo export, keep its skin and set the root to the intended height in metres.
 Use an embedded base colour texture and put the file at `data/build/scene/people/spcc_mother.glb`
@@ -86,8 +88,9 @@ Check the orientation, foot height and root movement in the walk after packing. 
 the texture, so resize it before packing if the people group is over budget.
 
 The Tripo source meshes and the rigged models are in `assets/people/` (see its README; check Tripo's terms
-before the repo goes public). The pack step serves whatever is in `data/build/scene/people/` as `people/`; without it the walk draws the stand-in
-student from PR 5. The principal and the parents stand at the MacDonnell Road front gate.
+before the repo goes public). The pack step serves whatever is in `data/build/scene/people/` as `people/`, so
+copy `assets/people/rigged/*.glb` there; without them the walk draws the stand-in student from PR 5. The
+principal and the parents stand at the MacDonnell Road front gate.
 
 ## Download budget
 

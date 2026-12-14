@@ -13,11 +13,15 @@ The items below keep their own terms.
    Copyright (c) 2026 Patch (github.com/studyzy/painted-valley). MIT licence. The original licence text will be kept
    next to the vendored files, with the upstream commit it was taken from.
 
-3. Student characters (to be added in a later change)
-   Generated with Tripo. Whether Tripo-generated models may be redistributed
-   in a public repository is still being checked. Until it is confirmed they
-   will not be committed here.
+3. People models (assets/people/)
+   Generated with Tripo. Tripo's terms give the maker all rights to models made
+   on a paid plan and keep them with Tripo for the free plan; which plan made
+   these must be confirmed before this repository is made public.
 
 4. Old photographs
    Historical photographs were used only as visual reference for the
    reconstruction. None are stored or redistributed in this repository.
+
+5. Mesh2Motion human skeleton and animation clips (vendor/mesh2motion/)
+   From github.com/scottpetrovic/mesh2motion-app. CC0 1.0; the licence text is
+   kept next to the files. The people's idle, walk and run come from it.

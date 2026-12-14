@@ -36,7 +36,7 @@ export async function packGlb(src: string, simplifyFar?: Simplify): Promise<Uint
   return io.writeBinary(doc);
 }
 
-/** a rigged person (tools/characters/rig_student.py): welded, quantized and compressed, skin and clips kept */
+/** a rigged person (tools/characters/rig_m2m.py): welded, quantized and compressed, skin and clips kept */
 export async function packPerson(src: string): Promise<Uint8Array> {
   const io = await openGlb();
   const doc = await io.read(src);
