@@ -56,4 +56,19 @@ describe("Given the packed scene files", () => {
     ];
     expect(checkBudget(big).problems).toEqual(["first walk download: 15.70 MB, over 15.00 MB"]);
   });
+  it("When the five rigged people are served, Then they count toward the people group, not the first walk", () => {
+    const people = ["boy", "girl", "principal", "father", "mother"].map((n) => ({
+      path: `people/spcc_${n}.glb`,
+      bytes: 0.55 * MB,
+    }));
+    const r = checkBudget([...served, ...people]);
+    expect(r.problems).toEqual([]);
+    expect(r.groups.find((g) => g.name === "people")?.bytes).toBeCloseTo(2.75 * MB, -3);
+    expect(r.firstWalk).toBeCloseTo(7.14 * MB, -3);
+  });
+
+  it("When the people pass 4 MB, Then the people group is reported", () => {
+    const r = checkBudget([...served, { path: "people/spcc_principal.glb", bytes: 4.2 * MB }]);
+    expect(r.problems).toEqual(["people: 4.20 MB, over 4.00 MB"]);
+  });
 });
