@@ -305,6 +305,38 @@ a:focus-visible {
   padding: 0.8rem 0;
   font-size: 1rem;
 }
+.tram-platform {
+  position: absolute;
+  bottom: max(3rem, calc(env(safe-area-inset-bottom) + 2rem));
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(94vw, 42rem);
+  padding: 0.85rem;
+  border-radius: 1rem;
+  background: var(--glass);
+  color: var(--ivory);
+  text-align: center;
+  pointer-events: auto;
+}
+.tram-platform div {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.35rem;
+  margin-top: 0.55rem;
+}
+.tram-platform div button {
+  border-radius: 0.55rem;
+  min-height: 44px;
+  background: #ffffff18;
+  font-size: 0.87rem;
+  color: inherit;
+}
+.tram-platform button:last-child,
+.tram-platform button:hover {
+  background: var(--gold);
+  color: var(--night);
+}
+
 .enter:hover,
 .student-picker button:hover {
   background: var(--ivory);

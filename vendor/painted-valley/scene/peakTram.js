@@ -1,18 +1,15 @@
-// A short fictional shuttle on the part of the traced path beside the campus.
 import * as T from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { stops } from '../../../src/walk/tram.ts';
 
 const colors = {
-  ruby: 0xb42124,
+  ruby: 0xc11e26,
   lower: 0x761d22,
   ivory: 0xffe6b1,
-  roof: 0xe6d5af,
+  roof: 0xbcc2c0,
   steel: 0x778087,
   iron: 0x303237,
-  glass: 0x254451,
-  reflection: 0x577887,
-  oak: 0x724836,
+  oak: 0x894e2d,
   gold: 0xf5b446,
   light: 0xffefae,
   green: 0x224f47,
@@ -78,120 +75,221 @@ function placard(parent, celFor, art, x, y, z, angle) {
   parent.add(board);
 }
 
-function carriage(celFor) {
+// Both saloons face uphill (+Z). Only the driving ends are mirrored.
+function carriage(celFor, end) {
   const car = new T.Group(),
     { box, put, finish } = assembly(car, celFor);
-  box('iron', 0, 0.56, 0, 2.17, 0.41, 8.85);
-  box('lower', 0, 0.86, 0, 2.47, 0.26, 9.22);
-  box('ruby', 0, 1.35, 0, 2.54, 0.8, 9.25);
-  box('ivory', 0, 1.76, 0, 2.58, 0.085, 9.29);
-  box('gold', 0, 1.05, 0, 2.56, 0.046, 9.28);
-  box('glass', 0, 2.31, 0, 2.45, 1.08, 9.08);
-  box('ruby', 0, 2.96, 0, 2.55, 0.25, 9.24);
-  box('roof', 0, 3.16, 0, 2.75, 0.18, 9.52);
-  box('ivory', 0, 3.29, 0, 2.4, 0.12, 9.19);
-  box('steel', 0, 3.4, 0, 1.58, 0.16, 5.45);
-  for (let j = -6; j <= 6; j++) box('iron', 0, 3.49, j * 0.38, 1.25, 0.028, 0.12);
-  for (const z of [-4.67, 4.67]) {
-    box('iron', 0, 1.36, z, 0.6, 0.28, 0.04);
-    box('gold', 0, 1.36, z * 1.006, 0.47, 0.062, 0.018);
-  }
-  const art = badge('山 頂 纜 車', 'THE PEAK TRAM', 2.56, 0.53),
-    front = badge('山 頂 纜 車', 'PEAK TRAM', 1.53, 0.31);
+  box('iron', 0, 0.54, 0, 2.18, 0.36, 9.8);
+  box('lower', 0, 0.8, 0, 2.53, 0.23, 10);
+  box('steel', 0, 0.929, 0, 2.4, 0.04, 9.96);
+  for (let i = -6; i <= 6; i++) box('iron', i * 0.052, 0.954, 0, 0.021, 0.01, 9.9);
+  box('roof', 0, 3.32, 0, 1.35, 0.11, 10);
   for (const s of [-1, 1]) {
-    for (let j = -4; j <= 4; j++) box('ivory', s * 1.25, 2.31, j * 0.94, 0.085, 1.08, 0.08);
-    for (let j = -4; j < 4; j++) {
-      box('reflection', s * 1.229, 2.65, (j + 0.5) * 0.94, 0.022, 0.26, 0.85);
-      box('oak', s * 1.254, 2.48, (j + 0.5) * 0.94, 0.055, 0.039, 0.89);
+    for (const z of [-3.45, 3.45]) {
+      put('iron', new T.CylinderGeometry(0.31, 0.31, 0.18, 20).rotateZ(Math.PI / 2).translate(s * 0.76, 0.5, z));
+      box('iron', s * 1.05, 0.47, z, 0.2, 0.29, 1.28);
     }
-    for (const z of [-4.18, 4.18]) {
-      box('lower', s * 1.284, 1.88, z, 0.052, 1.98, 0.79);
-      box('glass', s * 1.32, 2.26, z, 0.041, 0.9, 0.58);
-      box('gold', s * 1.36, 1.64, z + 0.21, 0.047, 0.26, 0.04);
-      box('iron', s * 1.28, 0.78, z, 0.33, 0.085, 0.88);
+    box('ruby', s * 1.238, 1.32, 0, 0.096, 0.83, 9.95);
+    box('ruby', s * 1.237, 3.02, 0, 0.1, 0.22, 9.95);
+    box('steel', s * 1.26, 1.76, 0, 0.094, 0.056, 9.95);
+    box('roof', s * 1.226, 3.15, 0, 0.22, 0.086, 10.04);
+    box('light', s * 0.62, 3.24, 0, 0.055, 0.042, 9.5);
+    const slope = new T.Matrix4().makeRotationZ(-s * 0.26).setPosition(s * 0.948, 3.235, 0);
+    for (let j = -4; j <= 4; j++) box('roof', 0, 0, j * 1.08, 0.63, 0.08, 0.09, slope);
+    for (const z of [-4.67, 4.67]) box('roof', 0, 0, z, 0.63, 0.08, 0.65, slope);
+    for (let i = -2; i <= 2; i++) {
+      const z = i * 1.32;
+      for (const y of [1.04, 1.61]) box('gold', s * 1.292, y, z, 0.014, 0.016, 1.21);
+      for (const edge of [-1, 1]) {
+        box('gold', s * 1.292, 1.325, z + edge * 0.603, 0.014, 0.58, 0.016);
+        box('steel', s * 1.275, 2.34, z + edge * 0.609, 0.046, 1.14, 0.03);
+      }
+      box('steel', s * 1.27, 2.86, z, 0.04, 0.052, 1.23);
+      box('steel', s * 1.235, 2.58, z, 0.047, 0.03, 1.27);
     }
-    for (const z of [-3.16, 3.16])
-      put(
-        'iron',
-        new T.CylinderGeometry(0.285, 0.285, 0.22, 16).rotateZ(Math.PI / 2).translate(s * 0.83, 0.43, z),
-      );
-    placard(car, celFor, art, s * 1.289, 1.395, 0, (s * Math.PI) / 2);
-    box('reflection', 0, 2.66, s * 4.55, 2.34, 0.29, 0.028);
-    for (const x of [-1.21, -0.41, 0.41, 1.21]) box('ivory', x, 2.31, s * 4.58, 0.07, 1.08, 0.088);
-    box('iron', 0, 0.87, s * 4.72, 2.37, 0.175, 0.24);
-    for (const x of [-0.86, 0.86]) {
-      for (const [r, z, c] of [
-        [0.158, 4.65, 'iron'],
-        [0.12, 4.72, 'light'],
-      ])
-        put(c, new T.CylinderGeometry(r, r, 0.08, 20).rotateX(Math.PI / 2).translate(x, 1.37, s * z));
+    for (let j = 0; j <= 5; j++) box('ruby', s * 1.231, 2.35, (j - 2.5) * 1.32, 0.105, 1.23, 0.078);
+    for (const [r, x, c] of [
+      [0.223, 1.308, 'gold'],
+      [0.189, 1.323, 'lower'],
+    ])
+      put(c, new T.CylinderGeometry(r, r, 0.022, 24).rotateZ(Math.PI / 2).translate(s * x, 1.325, 0));
+    for (const j of [-1, 0, 1]) box('gold', s * 1.34, 1.325, j * 0.069, 0.016, 0.24 - Math.abs(j) * 0.09, 0.03);
+    for (const z of [-4.08, 4.08]) {
+      for (const dz of [-0.68, -0.33, 0, 0.33, 0.68]) box('lower', s * 1.28, 1.91, z + dz, 0.088, 2.05, 0.065);
+      box('iron', s * 1.27, 0.81, z, 0.27, 0.066, 1.42);
+      box('gold', s * 1.13, 1.91, z + 0.68, 0.044, 1.95, 0.045);
     }
-    placard(car, celFor, front, 0, 2.86, s * 4.66, s === 1 ? 0 : Math.PI);
+    for (const z of [-4.89, 4.89]) box('ruby', s * 1.22, 2.33, z, 0.15, 1.32, 0.22);
+    for (let j = -3; j <= 3; j++) {
+      const z = j * 0.91;
+      box('iron', s * 0.78, 1.135, z, 0.12, 0.4, 0.41);
+      for (let k = 0; k < 5; k++) {
+        box('oak', s * 0.78, 1.34, z + k * 0.09 - 0.19, 0.827, 0.065, 0.081);
+        box('oak', s * 0.78, 1.44 + k * 0.093, z - 0.24 - k * 0.013, 0.827, 0.083, 0.056);
+      }
+      for (const x of [0.397, 1.166]) box('steel', s * x, 1.6, z - 0.29, 0.036, 0.63, 0.039);
+      box('gold', s * 0.78, 1.907, z - 0.29, 0.84, 0.038, 0.04);
+    }
   }
+  const nose = (c, x, y, z, w, h, d) => box(c, x, y, end * z, w, h, d);
+  nose('ruby', 0, 1.326, 5, 2.36, 0.86, 0.12);
+  nose('ruby', 0, 3.016, 5, 2.39, 0.23, 0.12);
+  nose('steel', 0, 0.89, 5.11, 2.48, 0.138, 0.16);
+  nose('iron', 0, 1.74, 4.85, 2.23, 0.08, 0.36);
+  for (const s of [-1, 1]) {
+    nose('lower', s * 0.835, 2.34, 5, 0.067, 1.2, 0.089);
+    nose('iron', s * 0.81, 0.68, 5.125, 0.29, 0.22, 0.24);
+    for (const [r, x, c] of [
+      [0.168, 0, 'steel'],
+      [0.121, 0, 'light'],
+      [0.053, 0.71, 'light'],
+      [0.045, 0.87, 'green'],
+    ]) {
+      if (x === 0 && s === -1) continue;
+      put(
+        c,
+        new T.CylinderGeometry(r, r, 0.079, 24)
+          .rotateX(Math.PI / 2)
+          .translate(s * x, 1.35, end * (c === 'steel' ? 5.09 : 5.14)),
+      );
+    }
+  }
+  put('iron', new T.BoxGeometry(0.027, 0.92, 0.031).rotateZ(0.66).translate(0.11, 2.11, end * 5.08));
+  for (let j = 0; j < 5; j++)
+    nose('iron', 0, 1.97, -5.02 - j * 0.065, 2.23 - (j % 2) * 0.12, 2.29 - (j % 2) * 0.11, 0.07);
   finish();
   return car;
 }
 
-export function peakTram(site, celFor, points, setEye, canvas) {
+export function peakTram(site, celFor, { points, platforms, offset }, setEye, canvas) {
   const line = points.map(([x, y, z]) => v(x, y, z + 140));
   const distances = [0];
+  for (let i = 1; i < line.length; i++) distances.push(distances[i - 1] + line[i].distanceTo(line[i - 1]));
+  const stations = platforms.map((i) => distances[i]);
+  const sum = stations[0] + stations.at(-1);
   const { box, finish } = assembly(site, celFor);
-  for (let i = 1; i < line.length; i++) {
-    const a = line[i - 1],
-      b = line[i],
-      length = b.distanceTo(a),
-      m = frame(a, b);
-    distances.push(distances[i - 1] + length);
-    for (const x of [-0.83, 0.83]) box('steel', x, 0.141, 0, 0.097, 0.109, length + 0.012, m);
-    box('iron', 0, 0.08, 0, 0.058, 0.055, length + 0.012, m);
-    for (const k of [-1, 0, 1]) box('oak', 0, 0.042, (k * length) / 3, 2.32, 0.085, 0.19, m);
+  const lanes = [1, -1].map((side) =>
+    line.map((p, i) => {
+      const dir = (line[i - 1] ?? p).clone().sub(line[i + 1] ?? p);
+      return p.clone().addScaledVector(v(dir.z, 0, -dir.x).normalize(), side * offset[i]);
+    }),
+  );
+  for (const [lane, path] of lanes.entries()) {
+    for (let i = 1; i < path.length; i++) {
+      if (lane && !offset[i - 1] && !offset[i]) continue;
+      const a = path[i - 1],
+        b = path[i],
+        length = a.distanceTo(b),
+        m = frame(a, b);
+      for (const x of [-0.76, 0.76]) box('steel', x, 0.14, 0, 0.091, 0.11, length + 0.035, m);
+      box('iron', 0, 0.119, 0, 0.061, 0.06, length + 0.01, m);
+      if (!lane || offset[i] > 1.16) {
+        for (const k of [-1, 0, 1]) box('oak', 0, 0.041, (k * length) / 3, 2.27, 0.082, 0.18, m);
+      }
+    }
   }
-  function at(d) {
+  function at(d, lane = 0) {
     const i = distances.findIndex((s) => s >= d);
-    return line[i - 1].clone().lerp(line[i], (d - distances[i - 1]) / (distances[i] - distances[i - 1]));
+    const path = lanes[lane];
+    return path[i - 1].clone().lerp(path[i], (d - distances[i - 1]) / (distances[i] - distances[i - 1]));
   }
-  const platforms = stops.map((stop, j) => {
-    const delta = (p) => Math.hypot(stop.X - p.x, 140 - stop.Y - p.z);
-    const i = line.reduce((best, p, k) => (delta(p) < delta(line[best]) ? k : best), 0);
-    const m = frame(line[i - 1], line[i + 1]);
-    const post = new T.Group();
-    post.applyMatrix4(m);
-    site.add(post);
-    const z = j === 0 ? -3.4 : 3.4;
-    box('green', 1.79, 1.24, z, 0.095, 2.79, 0.095, m);
-    box('gold', 1.79, 2.68, z, 0.15, 0.115, 0.15, m);
-    const board = badge(stop.zh, stop.en.toUpperCase(), 2.04, 0.59);
-    placard(post, celFor, board, 1.86, 2.25, z, Math.PI / 2);
-    box('green', 1.79, 2.25, z, 0.094, 0.64, 2.11, m);
-    box('gold', 1.78, 0.032, 0, 0.079, 0.06, 9.3, m);
-    return distances[i];
-  });
+  for (const [j, d] of stations.entries()) {
+    const station = stops[j],
+      m = frame(at(d - 6), at(d + 6));
+    const shelter = new T.Group();
+    shelter.applyMatrix4(m);
+    site.add(shelter);
+    const terminal = j === 0 || j === stations.length - 1;
+    const length = terminal ? 23 : 13;
+    box('green', -2.93, 3.96, 0, 3.11, 0.19, length, m);
+    box('ivory', -2.93, 3.83, 0, 3.08, 0.082, length, m);
+    for (let k = -11; k <= 11; k++) {
+      box('roof', -2.94, 0.39, k, 2.97, 0.87, 0.998, m);
+      box('gold', -1.6, 0.837, k, 0.099, 0.022, 0.998, m);
+      if (k % 3 === 0) {
+        box('steel', -3.7, -3.07, k, 0.36, 6.2, 0.36, m);
+        box('steel', -2.94, -0.19, k, 2.86, 0.32, 0.34, m);
+      }
+      if (k % 3 === 0 && Math.abs(k) <= length / 2) {
+        box('green', -4.22, 2.31, k, 0.102, 3.1, 0.102, m);
+        box('green', -3.04, 3.73, k, 2.64, 0.112, 0.11, m);
+      }
+    }
+    for (const z of [-11, -9, 9, 11]) box('green', -4.22, 1.28, z, 0.08, 0.96, 0.08, m);
+    box('green', -4.22, 1.73, 0, 0.091, 0.09, 22, m);
+    for (const z of [-4, 4]) {
+      box('oak', -3.71, 1.3, z, 0.57, 0.1, 2.51, m);
+      box('oak', -3.96, 1.61, z, 0.083, 0.64, 2.51, m);
+      for (const dz of [-1, 1]) box('iron', -3.71, 1.05, z + dz, 0.053, 0.46, 0.084, m);
+    }
+    // Signs perpendicular to the track are readable from both approaching cabs.
+    const board = badge(station.zh, station.en.toUpperCase(), 2.61, 0.78);
+    for (const side of [-1, 1]) {
+      const z = side * 9.78;
+      for (const x of [-4.2, -1.83]) box('green', x, 1.91, z, 0.081, 2.38, 0.081, m);
+      box('green', -3.02, 2.78, z, 2.7, 0.88, 0.104, m);
+      placard(shelter, celFor, board, -3.02, 2.78, z + side * 0.061, side > 0 ? 0 : Math.PI);
+    }
+    if (terminal) {
+      box('green', 0.15, 5.14, 0, 11, 0.28, 26, m);
+      box('ivory', 0.15, 4.96, 0, 10.95, 0.075, 26, m);
+      for (const z of [-11, -5, 1, 7, 12]) {
+        box('green', 0.15, 4.8, z, 10.95, 0.24, 0.22, m);
+        box('light', 0, 4.65, z, 2.5, 0.05, 0.13, m);
+        for (const side of [-1, 1]) {
+          box('ivory', side * 5, -0.52, z, 0.5, 10.74, 0.5, m);
+          box('green', side * 5, 4.44, z, 0.72, 0.42, 0.72, m);
+        }
+      }
+    }
+    box('green', -3.89, 2.68, 0, 0.13, 0.9, 3.62, m);
+    placard(
+      shelter,
+      celFor,
+      badge(station.zh, station.en.toUpperCase(), 3.56, 0.86),
+      -3.81,
+      2.68,
+      0,
+      Math.PI / 2,
+    );
+  }
   finish();
-  const car = carriage(celFor);
-  site.add(car);
-  let lastPosition;
-  return (position, destination, view) => {
-    if (position === lastPosition && !view) return;
-    lastPosition = position;
-    const d = T.MathUtils.lerp(platforms[0], platforms[1], position);
-    const m = frame(at(d - 3.16), at(d + 3.16));
-    car.position.setFromMatrixPosition(m);
-    car.quaternion.setFromRotationMatrix(m);
+  const cars = [carriage(celFor, 1), carriage(celFor, -1)];
+  const trains = [cars, cars.map((c) => c.clone())];
+  site.add(...trains.flat());
+  let last;
+  return ({ from, to, progress, view }) => {
+    const d = T.MathUtils.lerp(stations[from], stations[to], progress);
+    if (d === last && !view) return;
+    last = d;
+    const sign = to > from ? -1 : 1;
+    let lead;
+    for (const [lane, pair] of trains.entries()) {
+      for (const [j, car] of pair.entries()) {
+        const end = j === 0 ? 1 : -1;
+        const centre = (lane ? sum - d : d) - end * 5.24;
+        const m = frame(at(centre - 3.45, lane), at(centre + 3.45, lane));
+        car.position.setFromMatrixPosition(m);
+        car.quaternion.setFromRotationMatrix(m);
+        if (!lane && sign === end) lead = m;
+      }
+    }
     if (!view) return;
-    const sign = destination === 1 ? -1 : 1;
+    const mobile = canvas.width < canvas.height;
     const local = (x, y, z) =>
       v(x, y, z * sign)
-        .applyMatrix4(m)
+        .applyMatrix4(lead)
         .toArray();
-    if (view === 'front')
+    if (view === 'front') setEye(local(0, 2.44, 5.37), local(0, 1.67, 15), mobile ? 83 : 67);
+    else if (view === 'inside') setEye(local(0, 2.43, -3.52), local(0.29, 2.04, 2), mobile ? 89 : 69);
+    else {
+      const approach = 1 - T.MathUtils.smoothstep(Math.abs(stations[to] - d), 0, 18);
+      const x = mobile ? 2.5 : 3.35 + 0.75 * approach;
       setEye(
-        local(0, 2.4, 4.83),
-        at(d - sign * 15)
-          .add(v(0, 1.6, 0))
-          .toArray(),
-        68,
+        local(x, 4.32 - 0.56 * approach, 10.92 + (mobile ? 2.6 * approach : 0)),
+        local((mobile ? -1.32 : -0.82) * approach, 1.63, 1.92),
+        mobile ? 83 : 52,
       );
-    else if (canvas.width < canvas.height) setEye(local(2.7, 6.2, -12), local(0, 1.55, 0.08), 73);
-    else setEye(local(4.35, 5.6, -10.7), local(0, 1.45, 1.4), 54);
+    }
   };
 }

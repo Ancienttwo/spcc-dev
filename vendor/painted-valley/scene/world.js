@@ -1,5 +1,5 @@
 // 圣保罗男女中学 land for the Painted Valley renderer: the same exports as src/tsf/world.js, read from LandsD's
-// 3D Visualisation Map terrain (sheets 11-SW-8D, 9C, 13B, 14A, 13D, 14C, rasterised to 1 m). Site frame: X = E - 834315,
+// 3D Visualisation Map terrain (rasterised to 1 m). Site frame: X = E - 834315,
 // Y = N - 815195 (HK1980 grid); height = mPD - 62; three (x, z) = (X, 140 - Y), as in the 天师府 renderer.
 // Preview only (school_metaverse pv_kit, 2026-12-11).
 export const HERO = [-0.99967, 0.02579];
@@ -13,15 +13,14 @@ export function fromValley(u, v) {
 }
 import { HEIGHT_OFFSET, HEIGHT_STEP, loadTerrain } from '../../../src/scene/terrainPack.ts';
 const base = '/scene/';
-const COLS = 1501;
-const ROWS = 1751;
+const { cols: COLS, rows: ROWS, E0, N1 } = await (await fetch(base + 'grid.json')).json();
 // spcc-dev: terrain is served packed (16-bit, row differences, gzip); see src/scene/terrainPack.ts
 const { height: HEIGHT, groundClass: GC } = await loadTerrain(base, { cols: COLS, rows: ROWS, step: HEIGHT_STEP, offset: HEIGHT_OFFSET });
 // data box in site X/Y
-const X0 = -565;
-const X1 = 935;
-const Y0 = -795;
-const Y1 = 955;
+const X0 = E0 - 834315;
+const X1 = X0 + COLS - 1;
+const Y1 = N1 - 815195;
+const Y0 = Y1 - ROWS + 1;
 function bilinear(arr, cols, rows, c, r) {
   c = Math.min(cols - 1.001, Math.max(0, c));
   r = Math.min(rows - 1.001, Math.max(0, r));

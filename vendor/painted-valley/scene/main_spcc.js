@@ -37,8 +37,8 @@ const say = (zh, en) => {
   $('loading').textContent = params.get('lang') === 'en' ? en : zh;
 };
 
-const EXTENT = 1500;
-const GROUND = { extent: EXTENT, extentRes: 1024, centre: [185, 80] };
+const EXTENT = 1920;
+const GROUND = { extent: EXTENT, extentRes: 1280, centre: [0, 80] };
 
 const canvas = $('view');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance', preserveDrawingBuffer: params.get('capture') === '1' });
@@ -400,8 +400,8 @@ say('正在繪製校舍和樹木…', 'Drawing the campus and trees…');
 await Promise.all(list.map((b, i) => addGlb(loaded[i], b.t, i)));
 if (list.some((b) => b.name === 'spcc_school')) addPortico(site, celFor, shadowCasters, SUN_LAYER);
 const tramLine = await (await fetch(base + 'tram.json')).json();
-const setTram = peakTram(site, celFor, tramLine.points, setEye, canvas);
-setTram(0, 1, null);
+const setTram = peakTram(site, celFor, tramLine, setEye, canvas);
+setTram({ from: 0, to: 0, progress: 1, view: null });
 mark('buildings');
 
 // ---------------------------------------------------------------- ?figures=1: characters and statues for a colour check

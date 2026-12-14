@@ -122,9 +122,9 @@ export class Walk {
     this.velocity = { X: 0, Y: 0 };
   }
 
-  takePassage() {
+  takePassage(destination?: number) {
     if (this.location?.tram) {
-      this.tram.action();
+      this.tram.action(destination);
       if (this.tram.riding) this.student.hide();
       this.report();
       return;
@@ -164,9 +164,8 @@ export class Walk {
   /** one frame: read the player (or the move given), walk, pose, place the camera, draw */
   update(dt: number, ask?: MoveInput) {
     const turn = this.input?.takeTurn(dt);
-    const arrival = this.tram.advance(dt);
-    if (arrival) this.teleport(arrival);
-    this.scene.setTram(this.tram.position, this.tram.destination, this.tram.camera);
+    this.tram.advance(dt);
+    this.scene.setTram(this.tram.frame);
     if (this.tram.riding) {
       this.report();
       this.scene.tick(dt);

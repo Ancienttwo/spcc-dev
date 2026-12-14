@@ -1,87 +1,85 @@
+import stops from "../../data/tram.json";
 import grid from "../../data/walk/grid.json";
 import type { Pos } from "./move.ts";
 
-function stop(id: string, zh: string, en: string) {
-  const spot = grid.spots.find((s) => s.id === id);
-  if (!spot) throw new Error(`Missing tram stop ${id}`);
-  return { id, zh, en, X: spot.at[0] as number, Y: spot.at[1] as number };
-}
-export const stops = [
-  stop("back_gate", "後門站", "Back Gate"),
-  stop("tram_side", "纜車徑站", "Tramway Path"),
-] as const;
-type End = 0 | 1;
-export type TramView = "follow" | "front";
+export { stops };
+export const connections = stops.flatMap(({ access }, station) => {
+  if (!access) return [];
+  const spot = grid.spots.find((s) => s.id === access);
+  if (!spot) throw new Error(`Missing tram connection ${access}`);
+  return [{ id: access, station, X: spot.at[0] as number, Y: spot.at[1] as number }];
+});
+export type TramView = "follow" | "front" | "inside";
+export const nextView = { follow: "inside", inside: "front", front: "follow" } as const;
 export type TramStatus = {
-  destination: End;
-  state: "board" | "waiting" | "riding";
+  destination: number;
+  state: "board" | "platform" | "riding";
   view: TramView;
   seconds: number;
 };
-export const TRIP_SECONDS = 12;
+export function tripSeconds(from: number, to: number) {
+  const a = stops[from],
+    b = stops[to];
+  if (!a || !b) throw new Error("Unknown station");
+  return 4 + Math.round(Math.hypot(a.X - b.X, a.Y - b.Y) / 26);
+}
 
 export class Tram {
   private time = 0;
-  private from: End = 0;
-  private to: End = 0;
+  private duration = 1;
+  private from = stops.findIndex((s) => s.access === "back_gate");
+  private to = this.from;
   private aboard = false;
   private view: TramView = "follow";
   private status: TramStatus | null = null;
 
-  get moving() {
-    return this.time > 0;
-  }
   get riding() {
     return this.aboard;
   }
-  get position() {
-    const t = 1 - this.time / TRIP_SECONDS;
-    return this.from + (this.to - this.from) * t * t * (3 - 2 * t);
+  get frame() {
+    const t = 1 - this.time / this.duration;
+    return {
+      from: this.from,
+      to: this.to,
+      progress: t * t * (3 - 2 * t),
+      view: this.aboard ? this.view : null,
+    };
   }
-  get destination() {
-    return this.to;
-  }
-  get camera() {
-    return this.aboard ? this.view : null;
-  }
-
   arriveAt(id: string) {
     this.aboard = false;
-    const end = stops.findIndex((s) => s.id === id);
-    if (end !== -1) {
-      this.to = this.from = end as End;
-      this.time = 0;
-    }
+    this.time = 0;
+    this.to = this.from = connections.find((c) => c.id === id)?.station ?? this.to;
   }
-  private depart(to: End) {
-    this.from = this.to;
-    this.to = to;
-    this.time = TRIP_SECONDS;
-  }
-  action() {
-    if (this.aboard) {
-      this.view = this.view === "front" ? "follow" : "front";
-    } else if (this.status?.state === "board" && !this.moving) {
+  action(destination?: number) {
+    if (!this.status) return;
+    if (this.time > 0) {
+      this.view = nextView[this.view];
+    } else if (!this.aboard) {
       this.aboard = true;
       this.view = "follow";
-      this.depart(this.status.destination);
+    } else {
+      const to = destination ?? (this.to === 0 ? stops.length - 1 : 0);
+      if (!stops[to] || this.to === to) return;
+      this.from = this.to;
+      this.to = to;
+      this.time = this.duration = tripSeconds(this.from, to);
+      this.view = "follow";
     }
   }
   advance(dt: number) {
-    if (!this.moving) return;
     this.time = Math.max(0, this.time - dt);
-    if (!this.moving && this.aboard) return stops[this.to].id;
+    if (!this.time) this.view = "follow";
   }
   report(pos: Pos) {
-    const near = stops.findIndex((s) => Math.hypot(s.X - pos.X, s.Y - pos.Y) < 3.25);
-    if (!this.aboard && near < 0) {
-      this.status = null;
-      return null;
+    if (!this.aboard) {
+      const near = connections.find((s) => Math.hypot(s.X - pos.X, s.Y - pos.Y) < 3.25);
+      if (!near) {
+        this.status = null;
+        return null;
+      }
+      this.from = this.to = near.station;
     }
-    // Approaching on foot calls the car. Only an explicit action starts a passenger trip.
-    if (!this.aboard && !this.moving && near !== this.to) this.depart(near as End);
-    const state = this.aboard ? "riding" : this.moving ? "waiting" : "board";
-    const destination = this.moving ? this.to : this.to === 0 ? 1 : 0;
+    const state = !this.aboard ? "board" : this.time ? "riding" : "platform";
     const seconds = Math.ceil(this.time);
     const old = this.status;
     if (
@@ -89,10 +87,10 @@ export class Tram {
       old.state === state &&
       old.seconds === seconds &&
       old.view === this.view &&
-      old.destination === destination
+      old.destination === this.to
     )
       return old;
-    this.status = { destination, state, seconds, view: this.view };
+    this.status = { destination: this.to, state, seconds, view: this.view };
     return this.status;
   }
 }

@@ -1,21 +1,26 @@
 # tools
 
-Builds the `/walk` scene from the Lands Department's open 3D data. Nothing here is measured by hand:
-terrain, building shapes and the tram line all come from the 3D Visualisation Map sheets
-(the tram centreline is traced on that data's own orthophoto).
+Builds the `/walk` scene from the Lands Department's open 3D data. The terrain and buildings use the modern
+3D Visualisation Map. The tram alignment is traced from its orthophoto. Station anchors in
+`data/tram.json` approximate the stops. The builder smooths grades, cuts clearance through
+solid building shells and generates the passing loop uphill of May Road
+([EMSD, p. 7](https://emya.emsd.gov.hk/filemanager/Newsletter/tc/upload/61/EMYA_newsletter_jun%26july22_final_20220728.pdf#page=7)).
+The [fifth-generation](https://www.thepeak.com.hk/en/heritage/history-of-the-peak-tram)
+carriages are modelled from [historical photographs](https://www.hkrail.net/hk/RollingStockPeakTram/PEAKTRAM_5G/).
+Platforms, shelters, interiors and track geometry are game reconstructions, not survey data.
 
 ## What you need
 
 - Python 3.11+ with `numpy` and `pillow` (`python3 -m pip install -r tools/requirements.txt`)
 - Bun (the repo's version, see `package.json`) for the pack step
 
-## 1. Get the six sheets
+## 1. Get the nine sheets
 
 Download these "3D Visualisation Map (non-textured, GLTF0, tile based)" sheets from the
 [dataset page on data.gov.hk](https://data.gov.hk/en-data/dataset/hk-landsd-openmap-3d-visualisation-map-tile-based-models)
-and put the zips in `data/raw/` (about 335 MB in all):
+and put the zips in `data/raw/` (about 495 MB in all):
 
-11-SW-8D, 11-SW-9C, 11-SW-13B, 11-SW-13D, 11-SW-14A, 11-SW-14C
+11-SW-8C, 11-SW-8D, 11-SW-9C, 11-SW-13A, 11-SW-13B, 11-SW-13C, 11-SW-13D, 11-SW-14A, 11-SW-14C
 
 `tools/landsd/sheets.json` holds the size and SHA-256 of each zip this scene was built from.
 The data is free to use under the [data.gov.hk terms](https://data.gov.hk/en/terms-and-conditions)

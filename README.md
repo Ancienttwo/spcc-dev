@@ -22,7 +22,7 @@ bun run check    # lint + typecheck + tests + build
 ### 場景數據 / Scene data
 
 `/walk` reads its terrain, buildings and trees from `public/scene/`, which is generated and never committed.
-Build it with the pipeline in [`tools/`](tools/README.md) (Lands Department sheets → about 7 MB of served files);
+Build it with the pipeline in [`tools/`](tools/README.md) (Lands Department sheets → about 13 MB of served files);
 without it the walk shows a retry button and a link home. The entry page uses a baked WebP view of
 the reconstructed portico so it can open without loading Three.js or the packed scene.
 
@@ -40,12 +40,14 @@ corridor. Take the left flight up or the right flight down, cross the landing an
 The map lists the imagined rooms. Two covered walks link Main 3/F to East 5/F and Main 2/F to
 East 4/F. Walk west from Main 2/F to the sports hall. The sports equipment is scenery.
 
-從地圖選「後門」或「纜車旁」，按 F 或點按鈕乘車。途中可切換車外及車頭視角，到站自動下車。
-這段體驗路線和停靠點為遊戲設計。
+從地圖選「後門」或「纜車旁」，按 F 或點按鈕接駁至麥當勞道站或堅尼地道站，再選目的地。
+途中按 F 切換車外、車廂及車頭視角。到站後可轉乘，兩個接駁站可返回步行區，其他站可直接返回校園。
 
-Choose Back gate or By the tram on the map. Press F or tap to board, and again to switch camera.
-This is a short fictional shuttle beside the campus. It stops automatically after 12 seconds.
-Rebuild the scene kit and pack it again when upgrading from the static tram.
+Choose Back gate or By the tram to connect to MacDonnell Road or Kennedy Road. Press F or tap
+to reach the platform, then select a destination. F cycles exterior, interior and front views.
+The six stations follow the [Transport Department route](https://www.td.gov.hk/filemanager/en/content_13/peaktram_e.pdf).
+Journey times are compressed. Only the two campus connections lead to walkable streets.
+Rebuild the scene from all nine sheets when upgrading from the short shuttle.
 
 Use `?quality=low` for a lighter render or `?capture=1` to preserve the drawing buffer for a capture.
 At medium quality the front gate uses a warm afternoon light. Brickwork, windows and the doors are
