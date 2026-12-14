@@ -11,6 +11,7 @@ const KEY_TURN = 1.8; // radians a second while Q or E is held
 export type Turn = { heading: number; pitch: number };
 
 export class WalkInput {
+  private readonly pad;
   private keys = new Set<string>();
   private stick: { id: number; x0: number; y0: number; x: number; y: number } | null = null;
   private drag: { id: number; x: number; y: number } | null = null;
@@ -18,16 +19,17 @@ export class WalkInput {
   private readonly off: Array<() => void> = [];
 
   constructor(private readonly el: HTMLElement) {
+    this.pad = el.parentElement?.querySelector<HTMLElement>(".thumb-pad");
     this.on(window, "keydown", (e) => {
       if (!(e.target instanceof Element && e.target.closest("dialog")))
         this.keys.add((e as KeyboardEvent).code);
     });
     this.on(window, "keyup", (e) => this.keys.delete((e as KeyboardEvent).code));
-    this.on(window, "blur", () => this.keys.clear());
+    this.on(window, "blur", () => this.reset());
+    this.on(window, "pointercancel", (e) => this.up(e as PointerEvent));
     this.on(el, "pointerdown", (e) => this.down(e as PointerEvent));
     this.on(window, "pointermove", (e) => this.move(e as PointerEvent));
     this.on(window, "pointerup", (e) => this.up(e as PointerEvent));
-    this.on(window, "pointercancel", (e) => this.up(e as PointerEvent));
   }
 
   private on(t: EventTarget, type: string, fn: (e: Event) => void) {
@@ -37,15 +39,27 @@ export class WalkInput {
 
   private down(e: PointerEvent) {
     const leftThumb = e.pointerType === "touch" && e.clientX < this.el.clientWidth * 0.4;
-    if (leftThumb && !this.stick)
+    if (leftThumb && !this.stick) {
       this.stick = { id: e.pointerId, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY };
-    else if (!this.drag) this.drag = { id: e.pointerId, x: e.clientX, y: e.clientY };
+      if (this.pad) {
+        this.pad.style.left = `${e.clientX}px`;
+        this.pad.style.top = `${e.clientY}px`;
+        this.pad.style.setProperty("--dx", "0px");
+        this.pad.style.setProperty("--dy", "0px");
+        this.pad.classList.add("active");
+      }
+    } else if (!this.drag) this.drag = { id: e.pointerId, x: e.clientX, y: e.clientY };
   }
 
   private move(e: PointerEvent) {
     if (this.stick?.id === e.pointerId) {
       this.stick.x = e.clientX;
       this.stick.y = e.clientY;
+      const x = e.clientX - this.stick.x0,
+        y = e.clientY - this.stick.y0;
+      const scale = 32 / Math.max(STICK_RADIUS, Math.hypot(x, y));
+      this.pad?.style.setProperty("--dx", `${x * scale}px`);
+      this.pad?.style.setProperty("--dy", `${y * scale}px`);
     } else if (this.drag?.id === e.pointerId) {
       this.turn.heading += (e.clientX - this.drag.x) * TURN_PER_PIXEL;
       this.turn.pitch += (e.clientY - this.drag.y) * TURN_PER_PIXEL;
@@ -55,7 +69,10 @@ export class WalkInput {
   }
 
   private up(e: PointerEvent) {
-    if (this.stick?.id === e.pointerId) this.stick = null;
+    if (this.stick?.id === e.pointerId) {
+      this.stick = null;
+      this.pad?.classList.remove("active");
+    }
     if (this.drag?.id === e.pointerId) this.drag = null;
   }
 
@@ -69,7 +86,12 @@ export class WalkInput {
       const dx = (this.stick.x - this.stick.x0) / STICK_RADIUS;
       const dy = (this.stick.y0 - this.stick.y) / STICK_RADIUS;
       const push = Math.min(1, Math.hypot(dx, dy));
-      return { forward: dy, right: dx, run: push > RUN_PUSH };
+      if (push < 0.12) return { forward: 0, right: 0, run: false };
+      return {
+        forward: Math.abs(dy) < 0.14 * push ? 0 : dy,
+        right: Math.abs(dx) < 0.14 * push ? 0 : dx,
+        run: push > RUN_PUSH,
+      };
     }
     const forward = this.held("KeyW", "ArrowUp") - this.held("KeyS", "ArrowDown");
     const right = this.held("KeyD", "ArrowRight") - this.held("KeyA", "ArrowLeft");
@@ -84,7 +106,14 @@ export class WalkInput {
     return t;
   }
 
+  private reset() {
+    this.keys.clear();
+    this.drag = this.stick = null;
+    this.turn = { heading: 0, pitch: 0 };
+    this.pad?.classList.remove("active");
+  }
   dispose() {
+    this.reset();
     for (const f of this.off) f();
   }
 }

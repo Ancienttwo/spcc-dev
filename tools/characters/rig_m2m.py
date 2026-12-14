@@ -1,9 +1,9 @@
 """Rig a Tripo person GLB on the Mesh2Motion human skeleton (CC0) and copy Mesh2Motion clips onto it.
 
-    python -I rig_m2m.py -- <in.glb> <out.glb> <height_m> <skirt_hem|none> <m2m_human_dir> --clips=idle-a,walk-female,run-female [--texture=2048]
+    python -I rig_m2m.py -- <in.glb> <out.glb> <height_m> <skirt_hem|none> <m2m_human_dir> --role=girl --clips=idle-a,walk-female,run-female [--texture=2048]
 
 <m2m_human_dir> holds skeleton.glb and animations/ (vendor/mesh2motion/human). --clips names the idle, walk and
-run clips in that order. skirt_hem is a cut below the skirt edge as a fraction of body height.
+run clips in that order. --role selects the person's standing pose. skirt_hem is a cut below the skirt edge as a fraction of body height.
 Separate the fabric from the legs by connectivity and bake four skirt bones around the moving knees.
 
 The 66-joint Mesh2Motion skeleton is first posed so its limbs point where this mesh's limbs are (A-pose arms),
@@ -12,10 +12,11 @@ to this body's proportions. Scale root and pelvis motion by leg length, soften t
 blend knee weights along the leg. The upper body uses bone distances.
 
 Walk and run are turned so the left foot lands a quarter of the way into each cycle, and the metres one cycle
-covers (two steps, from the planted foot's speed, scaled by leg length) are written to the glb's scene extras as
+covers (two steps, from the fitted gait or planted foot speed) are written to the glb's scene extras as
 walk_stride and run_stride. The walk page moves the cycle on by the distance walked, so the feet keep to the ground.
 """
 import math, os, sys
+from typing import NamedTuple
 import bpy
 import bmesh
 import numpy as np
@@ -312,7 +313,128 @@ def clip_rotation(matrix, bone, clip):
     return Matrix.Rotation(correction, 4, "X") @ rot
 
 
-def bake(src, rig, act, name, k, shift=0):
+class Stance(NamedTuple):
+    # Metres between ankles, left foot lead, lateral weight shift and head angles in degrees.
+    width: float
+    lead: float
+    shift: float
+    yaw: float
+    tilt: float
+    # Directions from shoulder to elbow, elbow to wrist and wrist to fingertips, in body space.
+    left: tuple
+    right: tuple
+
+
+STANCES = {
+    "principal": Stance(.146, .018, 0, 0, 0,
+                        ((.18, -.34, -1), (-.94, -.91, -.72), (-1, .07, -.64)),
+                        ((-.18, -.27, -1), (.91, -.83, -1.01), (1, -.16, -.38))),
+    "girl": Stance(.155, .058, -.018, -5, 4,
+                   ((.13, .43, -1), (-.85, .38, -.9), (-1, -.1, -.22)),
+                   ((-.13, .4, -1), (.85, .31, -1), (1, -.12, -.3))),
+    "mother": Stance(.19, -.084, .032, -8, -3,
+                     ((.35, .01, -1), (-.01, -.42, -1), (-.12, -.15, -1)),
+                     ((-.32, -.25, -1), (.72, -.88, -.69), (.72, -.35, -.56))),
+    "boy": Stance(.197, .11, -.029, 6, -3,
+                  ((.22, .08, -1), (-.07, -.27, -1), (-.06, -.16, -1)),
+                  ((-.38, .31, -1), (.34, -.77, -1), (.31, -.24, -.85))),
+    "father": Stance(.224, -.065, .026, 9, 1,
+                     ((.22, .03, -1), (-.05, -.32, -1), (-.12, -.22, -1)),
+                     ((-.26, .14, -1), (.05, -.22, -1), (.07, -.08, -1))),
+}
+
+
+def point(rest, bone, child, direction):
+    start = rest[bone].translation
+    axis = rest[child].translation - start if child else rest[bone].to_3x3().col[1]
+    return axis.rotation_difference(Vector(direction)).to_matrix().to_4x4() @ rest[bone].to_3x3().to_4x4()
+
+
+def leg_rotations(rotations, rest, side, hip, ankle, a, b):
+    leg = ankle - hip
+    along = (a*a - b*b + leg.length_squared) / (2 * leg.length)
+    forward = Vector((0, -1, 0))
+    bend = (forward - forward.project(leg)).normalized()
+    knee = hip + leg.normalized() * along + bend * math.sqrt(max(0, a*a - along*along))
+    rotations["thigh_" + side] = point(rest, "thigh_" + side, "calf_" + side, knee - hip)
+    rotations["calf_" + side] = point(rest, "calf_" + side, "foot_" + side, ankle - knee)
+
+
+def standing_pose(rest, stance):
+    """Solve both legs to planted feet and aim the arms in the same body frame."""
+    def rotate(axis, degrees):
+        return Matrix.Rotation(math.radians(degrees), 4, axis)
+
+    # Lower the hips just enough for both feet to stay planted, including the leading foot.
+    shift = Vector((stance.shift, 0, 0))
+    targets = {}
+    for side, sign in (("l", 1), ("r", -1)):
+        hip, knee, foot = [rest[n + side].translation for n in ("thigh_", "calf_", "foot_")]
+        ankle = Vector((sign * stance.width / 2, foot.y - sign * stance.lead / 2, foot.z))
+        a, b = (hip - knee).length, (knee - foot).length
+        horizontal = (hip + shift - ankle).xy.length
+        shift.z = min(shift.z, math.sqrt((a + b)**2 - horizontal**2) - (hip.z - foot.z) - .001)
+        targets[side] = hip, ankle, a, b
+
+    rotations = {}
+    for side, arm in (("l", stance.left), ("r", stance.right)):
+        hip, ankle, a, b = targets[side]
+        hip = hip + shift
+        leg_rotations(rotations, rest, side, hip, ankle, a, b)
+        for name, child, axis in zip(("upperarm_", "lowerarm_", "hand_"), ("lowerarm_", "hand_", None), arm):
+            rotations[name + side] = point(rest, name + side, child + side if child else None, axis)
+
+    for name, matrix in rest.items():
+        rotations.setdefault(name, matrix.to_3x3().to_4x4())
+    rotations["head"] = rotate("Z", stance.yaw) @ rotate("Y", stance.tilt) @ rotations["head"]
+    return shift, rotations
+
+
+# Cycle distance in metres and fraction of upper-body sway retained from the clip.
+STUDENT_GAITS = {"boy": (1.32, 1.0), "girl": (1.24, .29)}
+TORSO = {"root", "pelvis", "spine_01", "spine_02", "spine_03", "neck_01", "head", "clavicle_l", "clavicle_r"}
+
+
+class WalkFit(NamedTuple):
+    stride: float
+    toe: float
+    heel: float
+    sway: float
+
+
+def student_walk(rest, pelvis, phase, fit):
+    """Match the source clip's torso to a lower swing and a rolling foot plant."""
+    def smooth(t):
+        t = min(1, max(0, t))
+        return t * t * (3 - 2 * t)
+
+    rotations = {}
+    hips = pelvis @ rest["pelvis"].inverted()
+    for side, sign in (("l", 1), ("r", -1)):
+        # Heel strike precedes the ball contact at 25%. The shoe rolls around
+        # the heel, then around the toe, advancing only during the swing.
+        t = (phase - .18 + (0 if sign == 1 else .5)) % 1
+        swing = max(0, (t - .59) / .41)
+        roll = -.24 * (1 - smooth(t / .14)) + .7 * smooth((t - .34) / .28) - .94 * smooth((t - .62) / .32)
+        turn = Matrix.Rotation(roll, 4, "X")
+        thigh, calf, foot = [rest[name + "_" + side].translation for name in ("thigh", "calf", "foot")]
+        pivot = Vector((foot.x, fit.toe if roll > 0 else fit.heel, 0))
+        target = pivot + turn @ (foot - pivot)
+        target.x = sign * .076
+        target.y += fit.stride * (t - .276 - smooth(swing))
+        target.z += .052 * math.sin(math.pi * swing) ** 2
+        leg_rotations(rotations, rest, side, hips @ thigh, target, (thigh - calf).length, (calf - foot).length)
+        rotations["foot_" + side] = turn @ rest["foot_" + side].to_3x3().to_4x4()
+
+        # The hand on the advancing leg's side swings back.
+        wave = math.cos(math.tau * (t + .025))
+        upper, lower, hand = [name + "_" + side for name in ("upperarm", "lowerarm", "hand")]
+        rotations[upper] = point(rest, upper, lower, (sign*.21, .08+.33*wave, -1))
+        rotations[lower] = point(rest, lower, hand, (-sign*.055, -.22+.36*wave, -1))
+    return rotations
+
+
+def bake(src, rig, act, name, k, shift=0, stance=None, walk_fit=None):
     src.animation_data_create()
     src.animation_data.action = act
     if hasattr(src.animation_data, "action_slot") and act.slots:
@@ -327,15 +449,27 @@ def bake(src, rig, act, name, k, shift=0):
         pb.rotation_mode = "QUATERNION"
     n = f1 - f0
     feet = []
+    if stance:
+        offset, rotations = standing_pose(rest, stance)
+        bpy.context.scene.frame_set(f0)
+        # Retain the source breathing and gaze without its wide-legged starting pose.
+        reference = {b.name: b.matrix.to_3x3().inverted() for b in src.pose.bones
+                     if b.name.startswith(("spine_", "neck_", "head"))}
     for i in range(n + 1):
         f = f0 + (i + shift) % n if n else f0
         bpy.context.scene.frame_set(f)
         pose = {}
+        if walk_fit:
+            rotations = {}
         for b in rig.data.bones:
             if b.name in PANELS:
                 continue
             sp = src.pose.bones[b.name].matrix
-            if b.parent is None or b.name == "pelvis":
+            if stance and (b.parent is None or b.name == "pelvis"):
+                head = rest[b.name].translation.copy()
+                if b.name == "pelvis":
+                    head += offset
+            elif b.parent is None or b.name == "pelvis":
                 par = pose[b.parent.name] @ rest[b.parent.name].inverted() if b.parent else Matrix()
                 chained = (par @ rest[b.name]).translation
                 head = rest[b.name].translation + (sp.translation - srest[b.name].translation) * k
@@ -343,8 +477,26 @@ def bake(src, rig, act, name, k, shift=0):
                     head = chained + (sp.translation - (src.pose.bones["root"].matrix @ srest["root"].inverted() @ srest[b.name]).translation) * k
             else:
                 head = (pose[b.parent.name] @ rest[b.parent.name].inverted() @ rest[b.name]).translation
-            rot = clip_rotation(sp, b.name, name)
+            if stance or (walk_fit and b.name in rotations):
+                rot = rotations[b.name]
+            elif walk_fit and b.parent and b.parent.name in rotations:
+                # Carry the hands, toes and their descendants with the solved limbs.
+                rot = (pose[b.parent.name] @ rest[b.parent.name].inverted() @ rest[b.name]).to_3x3().to_4x4()
+                rotations[b.name] = rot
+            else:
+                rot = clip_rotation(sp, b.name, name)
+            # Reduce the lateral weight transfer before solving the legs so the
+            # planted shoes stay fixed and the skirt follows the adjusted hips.
+            if walk_fit and walk_fit.sway < 1 and b.name in TORSO:
+                if b.name in ("root", "pelvis"):
+                    head.x *= walk_fit.sway
+                base = rest[b.name].to_quaternion()
+                rot = base.slerp(rot.to_quaternion(), walk_fit.sway).to_matrix().to_4x4()
+            if stance and b.name in reference:
+                rot = (sp.to_3x3() @ reference[b.name]).to_4x4() @ rot
             pose[b.name] = Matrix.Translation(head) @ rot
+            if walk_fit and b.name == "pelvis":
+                rotations = student_walk(rest, pose[b.name], i / n, walk_fit)
         if PANELS[0] in rest:
             skirt_pose(pose, rest)
         for b in rig.data.bones:
@@ -400,6 +552,10 @@ def main():
     src_glb, out, h = args[0], args[1], float(args[2])
     hem = None if args[3] == "none" else float(args[3])
     lib = args[4]
+    role = next((a.split("=")[1] for a in argv if a.startswith("--role=")), None)
+    if role not in STANCES:
+        sys.exit("Specify --role=" + "|".join(STANCES))
+    stance = STANCES[role]
     tex = next((int(a.split("=")[1]) for a in argv if a.startswith("--texture=")), 2048)
     pick = next((a.split("=")[1].split(",") for a in argv if a.startswith("--clips=")), None)
     if pick:  # --clips=idle-a,walk-female,run-female (idle, walk, run)
@@ -434,9 +590,14 @@ def main():
     for name, _ in CLIPS:
         lift = 0.03 if name == "run" else 0.012
         shift = 0 if name == "idle" else landing(src, acts[name], lift)
-        feet = bake(src, rig, acts[name], name, k, shift)
+        walk_fit = None
+        if role in STUDENT_GAITS and name == "walk":
+            cycle, sway = STUDENT_GAITS[role]
+            sole = [v.co.y for v in mesh.data.vertices if v.co.z < .04 * h]
+            walk_fit = WalkFit(cycle, min(sole), max(sole), sway)
+        feet = bake(src, rig, acts[name], name, k, shift, stance if name == "idle" else None, walk_fit)
         if name != "idle":
-            strides[name] = stride(feet, lift)
+            strides[name] = walk_fit.stride if walk_fit else stride(feet, lift)
     bpy.context.scene["walk_stride"] = round(strides["walk"], 3)
     bpy.context.scene["run_stride"] = round(strides["run"], 3)
     print(f"strides: walk {strides['walk']:.3f} m, run {strides['run']:.3f} m per cycle")

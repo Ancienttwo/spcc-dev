@@ -3,6 +3,21 @@ import { clampPitch, followView, type Orbit } from "./camera.ts";
 import type { WalkGrid } from "./grid.ts";
 import { WalkInput } from "./input.ts";
 import {
+  buildings,
+  type Floor,
+  HALF_HALL,
+  insideHeight,
+  nextLevel,
+  type Passage,
+  type Place,
+  passageAt,
+  reachable,
+  roomAt,
+  STAIR_START,
+  type Wing,
+  wingAt,
+} from "./interior.ts";
+import {
   approach,
   headingOf,
   type MoveInput,
@@ -33,7 +48,19 @@ function settle(x: number): number {
   return x < 0.002 ? 0 : x > 0.998 ? 1 : x;
 }
 
+export type Location = {
+  floor: Floor | null;
+  wing: Wing;
+  room: Place | null;
+  passage: Passage | null;
+  outside: string;
+};
+
 export class Walk {
+  private floor: Floor | null = null;
+  private outside = "";
+  private location?: Location;
+
   pos: Pos;
   facing: number;
   readonly orbit: Orbit;
@@ -50,6 +77,7 @@ export class Walk {
     private readonly scene: SceneApi,
     private readonly grid: WalkGrid,
     kind: StudentKind,
+    private readonly onLocation?: (location: Location) => void,
   ) {
     this.student = scene.makeStudent(kind);
     this.pos = { X: 0, Y: 0 };
@@ -60,8 +88,55 @@ export class Walk {
 
   private ground = (X: number, Y: number) => this.scene.heightAt(X, toThreeZ(Y));
 
+  private report() {
+    const room = this.floor !== null ? roomAt(this.floor, this.pos) : null;
+    const passage = passageAt(this.floor, this.pos);
+    if (
+      this.location?.room === room &&
+      this.location.floor === this.floor &&
+      this.location.passage === passage &&
+      this.location.outside === this.outside
+    )
+      return;
+    this.location = {
+      wing: wingAt(this.pos.X),
+      room,
+      passage,
+      floor: this.floor,
+      outside: this.outside,
+    };
+    this.onLocation?.(this.location);
+  }
+
+  turnAround() {
+    this.orbit.heading += Math.PI;
+    this.facing = this.orbit.heading;
+    this.orbit.pitch = 0.04;
+    this.velocity = { X: 0, Y: 0 };
+  }
+
+  takePassage() {
+    const door = this.location?.passage;
+    if (!door) return;
+    if (typeof door.destination === "string") {
+      this.teleport(door.destination);
+      return;
+    }
+
+    this.floor = door.destination;
+    this.amount = this.run = 0;
+    this.pos = { X: 0, Y: 3.3 };
+    this.velocity = { X: 0, Y: 0 };
+    this.orbit.heading = this.facing = 0;
+    this.orbit.pitch = 0.04;
+    this.orbit.arrival = 0;
+    this.report();
+  }
+
   teleport(id: string) {
     const s = this.grid.spot(id);
+    this.floor = null;
+    this.outside = id;
     this.pos = { X: s.at[0], Y: s.at[1] };
     this.facing = headingOf({ X: s.face[0], Y: s.face[1] });
     this.velocity = { X: 0, Y: 0 };
@@ -69,6 +144,7 @@ export class Walk {
     this.orbit.arrival = id === "front_gate" ? 1 : 0;
     this.orbit.heading = this.facing + this.orbit.arrival * 0.17;
     this.facing = this.orbit.heading;
+    this.report();
   }
 
   /** one frame: read the player (or the move given), walk, pose, place the camera, draw */
@@ -83,12 +159,17 @@ export class Walk {
     const amount = this.orbit.arrival;
     if (amount && (active || amount < 1)) this.orbit.arrival = Math.max(0, amount - dt);
     this.walk(dt, movement);
+    this.report();
     this.draw(dt);
   }
 
   private walk(dt: number, ask: MoveInput) {
     const wish = wishVector(ask, this.orbit.heading);
-    const top = ask.run ? RUN_SPEED : WALK_SPEED;
+    const onSteps =
+      this.floor !== null &&
+      this.pos.Y > STAIR_START - 0.6 &&
+      Math.abs(this.pos.X - buildings[wingAt(this.pos.X)].x) < HALF_HALL;
+    const top = ask.run ? (onSteps ? 2.05 : RUN_SPEED) : WALK_SPEED;
     const v = this.velocity;
     const go = { X: wish.X * top, Y: wish.Y * top };
     const dX = travel(v.X, go.X, ACCEL, dt);
@@ -96,12 +177,21 @@ export class Walk {
     this.velocity = { X: approach(v.X, go.X, ACCEL, dt), Y: approach(v.Y, go.Y, ACCEL, dt) };
     const still = Math.hypot(this.velocity.X, this.velocity.Y) < REST;
     if (still) this.velocity = { X: 0, Y: 0 };
-    const next = still ? this.pos : slide(this.grid, this.pos, dX, dY);
+    const level = this.floor;
+    const next = still
+      ? this.pos
+      : slide(
+          level === null ? this.grid : { walkable: (x, y) => reachable(level, this.pos, x, y) },
+          this.pos,
+          dX,
+          dY,
+        );
     const moved = Math.hypot(next.X - this.pos.X, next.Y - this.pos.Y);
     if (moved > 0) {
       const way = headingOf({ X: next.X - this.pos.X, Y: next.Y - this.pos.Y });
       this.facing = turnToward(this.facing, way, TURN_RATE * dt);
     }
+    if (level !== null) this.floor = nextLevel(level, this.pos, next);
     this.pose(moved / dt, dt);
     // one cycle per stride, the stride each person's clips are made for (tools/characters/rig_m2m.py)
     const { walk, run } = this.student.strides;
@@ -117,6 +207,21 @@ export class Walk {
   }
 
   private draw(dt: number) {
+    if (this.floor !== null) {
+      const h = insideHeight(this.floor, this.pos);
+      this.student.place(this.pos.X, h, -this.pos.Y, this.facing);
+      this.student.pose(this.phase, this.amount, this.run);
+      this.scene.drawInside(
+        this.floor,
+        this.pos.X,
+        this.pos.Y,
+        this.orbit.heading,
+        this.orbit.pitch,
+        this.student,
+        dt,
+      );
+      return;
+    }
     const h = this.ground(this.pos.X, this.pos.Y);
     this.student.place(this.pos.X, h, toThreeZ(this.pos.Y), this.facing);
     this.student.pose(this.phase, this.amount, this.run);
@@ -136,7 +241,7 @@ export class Walk {
     const loop = (now: number) => {
       const dt = this.last ? Math.min(0.05, (now - this.last) / 1000) : 1 / 60;
       this.last = now;
-      this.update(dt);
+      if (!document.querySelector("dialog[open]")) this.update(dt);
       this.frame = requestAnimationFrame(loop);
     };
     this.frame = requestAnimationFrame(loop);

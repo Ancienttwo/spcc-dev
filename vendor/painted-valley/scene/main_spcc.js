@@ -14,12 +14,14 @@ import { coreFragment, growTree, leafFragment, leafTexture, leafVertex, woodFrag
 import { culmFragment, growBamboo, growColumn, growLotus, growTiered, growWillow, narrowLeafTexture } from './forms.js';
 import { createRiver } from './water.js';
 import { addFootprint, heightAt, paint, setZones, START, zoneAt } from './world.js';
+import { interiorView } from './interior.js';
 import { addPortico } from './portico.js';
 import { addTreeLod } from './treeLod.js';
 import { TSF_LOOK } from './look.js';
 
 const params = new URLSearchParams(location.search);
-const quality = params.get('quality') ?? 'medium';
+const touchScreen = matchMedia('(pointer: coarse)').matches;
+const quality = params.get('quality') ?? (touchScreen ? 'low' : 'medium');
 const look = params.get('look') ?? 'zimo'; // pv: Painted Valley as it comes; zimo: tuned to 紫墨35
 const hour0 = params.has('hour') ? Number(params.get('hour')) : 16.35;
 const timings = {};
@@ -38,8 +40,8 @@ const EXTENT = 1500;
 const GROUND = { extent: EXTENT, extentRes: 1024, centre: [185, 80] };
 
 const canvas = $('view');
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', preserveDrawingBuffer: params.get('capture') === '1' });
-renderer.setPixelRatio(params.has('dpr') ? Number(params.get('dpr')) : Math.min(window.devicePixelRatio || 1, 1.5));
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance', preserveDrawingBuffer: params.get('capture') === '1' });
+renderer.setPixelRatio(params.has('dpr') ? Number(params.get('dpr')) : Math.min(window.devicePixelRatio || 1, touchScreen ? 1.25 : 1.5));
 function resize() {
   renderer.setSize(window.innerWidth, window.innerHeight, false);
 }
@@ -799,7 +801,13 @@ function place() {
   camera.aspect = renderer.domElement.width / renderer.domElement.height;
   camera.updateProjectionMatrix();
 }
+const indoors = interiorView(renderer);
+function drawInside(level, x, y, heading, pitch, student, dt) {
+  for (const mixer of mixers) mixer.update(dt);
+  indoors.draw(level, x, y, heading, pitch, student.model, dt);
+}
 function tick(dt) {
+  indoors.leave();
   for (const mixer of mixers) mixer.update(dt);
   place();
   field.update(dt, camera);
@@ -919,6 +927,7 @@ function makeDrawnStudent(kind) {
   body.visible = false;
   scene.add(body);
   return {
+    model: body,
     place(x, y, z, heading) {
       body.position.set(x, y, z);
       body.rotation.y = Math.PI - heading;
@@ -1000,6 +1009,7 @@ function makeStudent(kind) {
   if (!act.idle || !act.walk || !act.run) return makeDrawnStudent(kind);
   for (const a of [act.walk, act.run]) a.setEffectiveTimeScale(0);
   return {
+    model: root,
     place(x, y, z, heading) {
       root.position.set(x, y, z);
       root.rotation.y = Math.PI - heading;
@@ -1029,4 +1039,4 @@ if (people.father) standPerson('father', 16.3, -12.6, Math.atan2(1.7, 2.4), 1.2)
 if (people.mother) standPerson('mother', 19.8, -12.8, Math.atan2(-1.8, 2.6), 2.1);
 tick(1 / 30);
 $('loading').style.display = 'none';
-window.__tsf = { relight: (h) => { sky.setHour(h); cast(sky.sunDir); sunShadow(sky.sunDir); }, ready: true, timings, renderer, scene, camera, field, frame, sky, setView, setEye, heightAt, makeStudent, tick, people: () => Object.keys(people), info: () => renderer.info };
+window.__tsf = { drawInside, relight: (h) => { sky.setHour(h); cast(sky.sunDir); sunShadow(sky.sunDir); }, ready: true, timings, renderer, scene, camera, field, frame, sky, setView, setEye, heightAt, makeStudent, tick, people: () => Object.keys(people), info: () => renderer.info };

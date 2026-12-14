@@ -48,8 +48,12 @@ bun tools/pack/index.ts data/build/scene public/scene
 turns it into a 0.5 m grid: a cell is open when it is in a zone, not too steep (35°, or 60° on a path with steps
 the 1 m terrain smooths into a bank), not under a building or in water, not on the tram track and not on a tree
 trunk, and joined to a teleport spot. `data/walk/spots.json` holds the teleport spots and the walk checks the tests
-run: points that must be reachable from a named spot, and points that must stay blocked. Until the interiors come
-(PR 6), the courtyard and the front of the school are separate pieces, reached by teleport.
+run: points that must be reachable from a named spot, and points that must stay blocked. The exterior grid still has separate front gate and
+courtyard components. The main block connects them through the 3/F and 2/F corridors.
+`src/walk/interior.ts` holds the imagined floor plans, passage locations and collision footprints.
+The indoor follow camera, stairs and furnishings use those plans directly. Main B2–5/F and
+East G/F–6/F use the storey intervals from `pre2008.py`. Room assignments, the bridges,
+the sports facilities and their placement are invented. No additional GLB build is needed.
 
 ## People
 
@@ -57,14 +61,19 @@ The two students, the principal and two parents are Tripo models made from drawn
 crest or name on them), then rigged in Blender by `tools/characters/rig_m2m.py` on the Mesh2Motion human
 skeleton (66 bones, CC0, in `vendor/mesh2motion`). The skeleton is fitted to each body, weights come from bone
 distance, and Mesh2Motion's clips are copied on: `idle-a` for everyone, `walk-female` and `run-female` for the
-girl, the principal and the mother, `walk-formal` and `run-female` for the boy and the father. The rig fits the knees and
+girl, the principal and the mother, `walk-formal` and `run-female` for the boy and the father. Use the Person column for `--role`.
+Each idle holds its own stance and hand positions while the spine and head follow the small movements
+of the source clip. The rig fits the knees and
 ankles from the lower leg, subdivides long edges around the knee and softens the highest steps. For a skirt,
 choose a cut just below its hem. The mesh below that cut identifies the legs by connectivity. Four extra
 bones on the pelvis move the skirt panels around the knees and trailing calves. These are baked into each
 clip, with no cloth simulation in the browser.
 
-The script turns walk and run so the left foot lands a quarter of the way into each cycle, measures the metres
-one cycle covers from the planted foot, and writes them to the glb's scene extras (`walk_stride`, `run_stride`).
+Both students roll from heel to toe with a low swing and opposing arm motion. The girl retains
+29% of the source torso rotation and lateral hip movement. The rig solves the legs after this adjustment
+so the supporting foot stays planted. For adult walks and all runs the script measures
+the cycle distance from the planted foot. It aligns the left foot contact near a quarter cycle
+and writes both distances to the scene extras (`walk_stride`, `run_stride`).
 The walk page does not play walk and run on the clock: it moves them on by the distance the student really
 walked over those strides, so the feet keep to the ground at any speed and against walls, and walk and run stay
 in step while one turns into the other.
@@ -72,13 +81,13 @@ in step while one turns into the other.
 ```sh
 # Blender 5.3 as a Python module (pip install bpy==5.3.0); one run per person
 python -I tools/characters/rig_m2m.py -- assets/people/source/spcc_girl_tripo.glb data/build/scene/people/spcc_girl.glb \
-  1.60 0.25 vendor/mesh2motion/human --clips=idle-a,walk-female,run-female
+  1.60 0.25 vendor/mesh2motion/human --role=girl --clips=idle-a,walk-female,run-female
 ```
 
 | Person    | Height | Skirt from | Clips (idle, walk, run)         | Strides (walk, run) |
 | --------- | ------ | ---------- | ------------------------------- | ------------------- |
-| boy       | 1.66 m | none       | idle-a, walk-formal, run-female | 1.153 m, 2.698 m    |
-| girl      | 1.60 m | 0.25       | idle-a, walk-female, run-female | 1.036 m, 2.588 m    |
+| boy       | 1.66 m | none       | idle-a, walk-formal, run-female | 1.320 m, 2.698 m    |
+| girl      | 1.60 m | 0.25       | idle-a, walk-female, run-female | 1.240 m, 2.588 m    |
 | principal | 1.58 m | 0.28       | idle-a, walk-female, run-female | 1.001 m, 2.528 m    |
 | father    | 1.72 m | none       | idle-a, walk-formal, run-female | 1.206 m, 3.203 m    |
 | mother    | 1.60 m | 0.265      | idle-a, walk-female, run-female | 1.064 m, 2.553 m    |
@@ -105,7 +114,7 @@ The pack step fails if the scene is over the budget in the implementation plan:
 | Far buildings                                           | 4 MB  |
 | Terrain                                                 | 3 MB  |
 | School, tram, trees, walk grid                          | 3 MB  |
-| Imagined interiors (later; 2 MB per building)           | 8 MB  |
+| Packed interior assets (2 MB per building)              | 8 MB  |
 | People (two students, the principal, two parents)       | 4 MB  |
 | Everything loaded before you can walk                   | 15 MB |
 | Everything                                              | 45 MB |

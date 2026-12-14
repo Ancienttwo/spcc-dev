@@ -68,6 +68,7 @@ it("starts at the gate, moves to a selected spot and releases the walk on exit",
   const hide = vi.fn();
   window.__tsf = {
     ready: true,
+    drawInside: () => {},
     heightAt: () => 0,
     setEye: vi.fn(),
     tick: vi.fn(),
@@ -96,4 +97,33 @@ it("offers a retry and a way home if the renderer fails to initialize", async ()
   });
   expect(host.querySelector('[role="alert"] button')?.textContent).toBe("重新載入");
   expect(host.querySelector('[role="alert"] a')?.getAttribute("href")).toBe("/");
+});
+
+it("steers with both thumbs and releases the stick when a touch is cancelled", async () => {
+  const { WalkInput } = await import("../src/walk/input");
+  const canvas = document.createElement("canvas");
+  Object.defineProperty(canvas, "clientWidth", { value: 390 });
+  const pad = document.createElement("div");
+  pad.className = "thumb-pad";
+  host.append(canvas, pad);
+  const input = new WalkInput(canvas);
+  const pointer = (type: string, pointerId: number, clientX: number, clientY: number) =>
+    canvas.dispatchEvent(
+      new PointerEvent(type, { pointerId, pointerType: "touch", clientX, clientY, bubbles: true }),
+    );
+  try {
+    pointer("pointerdown", 1, 70, 590);
+    pointer("pointermove", 1, 72, 588);
+    expect(input.read()).toEqual({ forward: 0, right: 0, run: false });
+    pointer("pointermove", 1, 73, 525);
+    pointer("pointerdown", 2, 310, 488);
+    pointer("pointermove", 2, 360, 488);
+    expect(input.read()).toMatchObject({ right: 0, run: true });
+    expect(input.takeTurn().heading).toBeGreaterThan(0);
+    pointer("pointercancel", 1, 73, 525);
+    expect(input.read()).toEqual({ forward: 0, right: 0, run: false });
+    expect(pad.classList.contains("active")).toBe(false);
+  } finally {
+    input.dispose();
+  }
 });

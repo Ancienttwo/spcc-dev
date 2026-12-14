@@ -1,7 +1,7 @@
 // Brings up the walk once the scene and the walk grid are both in, and hands the page what it needs.
 import { useCallback, useEffect, useRef, useState } from "react";
 import { GATE } from "../site";
-import { Walk } from "./controller.ts";
+import { type Location, Walk } from "./controller.ts";
 import { loadWalk, type Spot, type WalkGrid } from "./grid.ts";
 import type { MoveInput } from "./move.ts";
 import { type SceneApi, type StudentKind, sceneApi } from "./sceneApi.ts";
@@ -34,7 +34,8 @@ export function landingSpot(grid: WalkGrid, search: string) {
 export function useWalk(canvas: React.RefObject<HTMLCanvasElement | null>) {
   const [stage, setStage] = useState<WalkStage>("loading");
   const [spots, setSpots] = useState<Spot[]>([]);
-  const [current, setCurrent] = useState<Spot>();
+  const [place, setPlace] = useState<Location>();
+  const current = place?.room ?? spots.find((s) => s.id === place?.outside);
   const parts = useRef<{ scene: SceneApi; grid: WalkGrid } | null>(null);
   const walk = useRef<Walk | null>(null);
 
@@ -42,10 +43,10 @@ export function useWalk(canvas: React.RefObject<HTMLCanvasElement | null>) {
     (kind: StudentKind, loop = true) => {
       const p = parts.current;
       if (!p || walk.current) return;
-      walk.current = new Walk(p.scene, p.grid, kind);
+      walk.current = new Walk(p.scene, p.grid, kind, setPlace);
       const spot = landingSpot(p.grid, location.search);
       walk.current.teleport(spot.id);
-      setCurrent(spot);
+
       if (loop && canvas.current) walk.current.start(canvas.current);
       setStage("walking");
     },
@@ -73,7 +74,6 @@ export function useWalk(canvas: React.RefObject<HTMLCanvasElement | null>) {
   const teleport = useCallback((id: string) => {
     if (!walk.current || !parts.current) return;
     walk.current.teleport(id);
-    setCurrent(parts.current.grid.spot(id));
   }, []);
 
   useEffect(() => {
@@ -91,5 +91,30 @@ export function useWalk(canvas: React.RefObject<HTMLCanvasElement | null>) {
     };
   }, [start, teleport]);
 
-  return { stage, spots, current, start, teleport };
+  const takePassage = useCallback(() => walk.current?.takePassage(), []);
+  useEffect(() => {
+    function key(e: KeyboardEvent) {
+      if (
+        e.code === "KeyF" &&
+        !e.repeat &&
+        !e.ctrlKey &&
+        !e.metaKey &&
+        !e.altKey &&
+        !document.querySelector("dialog[open]")
+      )
+        takePassage();
+    }
+    window.addEventListener("keydown", key);
+    return () => window.removeEventListener("keydown", key);
+  }, [takePassage]);
+  return {
+    stage,
+    spots,
+    current,
+    start,
+    teleport,
+    place,
+    takePassage,
+    turnAround: () => walk.current?.turnAround(),
+  };
 }
