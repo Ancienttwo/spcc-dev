@@ -27,7 +27,8 @@ export const GROUPS: readonly Group[] = [
     match: /^interior\/[a-z0-9_]+\.glb$/,
     firstWalk: false,
   },
-  { name: "students", limit: 4 * MB, match: /^people\/[a-z0-9_]+\.glb$/, firstWalk: false },
+  // the two students, the principal and two parents (rigged Tripo models)
+  { name: "people", limit: 4 * MB, match: /^people\/[a-z0-9_]+\.glb$/, firstWalk: false },
 ];
 
 export const INTERIOR_EACH = 2 * MB;

@@ -51,6 +51,37 @@ trunk, and joined to a teleport spot. `data/walk/spots.json` holds the teleport 
 run: points that must be reachable from a named spot, and points that must stay blocked. Until the interiors come
 (PR 6), the courtyard and the front of the school are separate pieces, reached by teleport.
 
+## People
+
+The two students, the principal and two parents are Tripo models made from drawn references (no school
+crest or name on them), then rigged in Blender by `tools/characters/rig_student.py`: a 19-bone skeleton,
+weights from bone distance, and three clips at 60 fps (`idle`, `walk` at 1.4 m/s, `run` at 3.6 m/s, the
+walk's own speeds). A skirt height makes a skirt follow the hips instead of splitting with the legs.
+
+`walk` and `run` come from `tools/characters/gait.py`: each is one stride (1.15 m walking, 2.2 m running),
+with the ankle planted while the foot is down, rolling onto the toes, and the hips as high as the legs
+reach; the thigh and knee come from two-bone IK for that person's height. The walk page does not play them
+on the clock: it moves them on by the distance the student really walked, so the feet keep to the ground at
+any speed and against walls, and walk and run stay in step while one turns into the other. The strides are
+also in `src/walk/controller.ts` (`WALK_STRIDE`, `RUN_STRIDE`); change both together.
+
+```sh
+# Blender 5.3 as a Python module (pip install bpy==5.3.0); one run per person
+python -I tools/characters/rig_student.py -- <tripo.glb> data/build/scene/people/spcc_girl.glb 1.60 0.25 --texture=2048
+```
+
+| Person    | Height | Skirt from |
+| --------- | ------ | ---------- |
+| boy       | 1.66 m | —          |
+| girl      | 1.60 m | 0.25       |
+| principal | 1.58 m | 0.28       |
+| father    | 1.72 m | —          |
+| mother    | 1.60 m | 0.265      |
+
+The models are not in git: their terms of use have not been checked for a public repo yet. The pack step
+serves whatever is in `data/build/scene/people/` as `people/`; without it the walk draws the stand-in
+student from PR 5. The principal and the parents stand at the MacDonnell Road front gate.
+
 ## Download budget
 
 The pack step fails if the scene is over the budget in the implementation plan:
@@ -62,7 +93,7 @@ The pack step fails if the scene is over the budget in the implementation plan:
 | Terrain                                                 | 3 MB  |
 | School, tram, trees, walk grid                          | 3 MB  |
 | Imagined interiors (later; 2 MB per building)           | 8 MB  |
-| Students (later)                                        | 4 MB  |
+| People (two students, the principal, two parents)       | 4 MB  |
 | Everything loaded before you can walk                   | 15 MB |
 | Everything                                              | 45 MB |
 
