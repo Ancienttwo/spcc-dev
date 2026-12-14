@@ -244,58 +244,60 @@ void main() {
   vec3 N = dot(vN, vN) > 1e-6 ? normalize(vN) * (gl_FrontFacing ? 1.0 : -1.0) : normalize(cross(dFdx(vWorld), dFdy(vWorld)));
   vec3 base = uBase;
   // The portico frame, as in portico.js. Use metre-scale courses on both faces.
-  vec2 p=vWorld.xz-vec2(15.4,146.2);
-  float X=dot(p,vec2(.963,-.270));
-  float Z=dot(p,vec2(.27,.963));
-  float Y=vWorld.y-20.90;
-  float edge=0.0;
-  float fade=1.-smoothstep(24.,63.,distance(vWorld,uCamPos));
-  if(uFinish == 1){
-    base=vec3(.36,.091,.048);
-    vec2 st=vec2(abs(N.z)>.5?X:Z,Y)/vec2(.244,.09);
-    st.x+=.5*mod(floor(st.y),2.);
-    vec2 f=fract(st);
-    vec2 d=min(f,1.-f);
-    vec2 aa=max(fwidth(st)*.75,vec2(.02));
-    vec2 joint=smoothstep(vec2(-.016,-.047)-aa,vec2(.016,.047)+aa,d-vec2(.019,.055));
-    float brick=hash12(floor(st));
-    float blotch=texture(tNoise,vec2(X,Y)*.012).g;
-    base*=1.+fade*(-.25+.41*brick+.16*(blotch-.5));
-    base=mix(base,vec3(.54,.31,.2),.52*(1.-joint.x*joint.y)*fade);
-    edge=.12*exp(-abs(Y-1.06)*5.)+.17*exp(-abs(Y-3.77)*3.);
+  vec2 p = vWorld.xz - vec2(15.4, 146.2);
+  float X = dot(p, vec2(.963, -.270));
+  float Z = dot(p, vec2(.27, .963));
+  float Y = vWorld.y - 20.90;
+  float edge = 0.0;
+  float fade = 1. - smoothstep(24., 63., distance(vWorld, uCamPos));
+  if (uFinish == 1) { // red brick
+    base = vec3(.36, .091, .048);
+    vec2 st = vec2(abs(N.z) > .5 ? X : Z, Y) / vec2(.244, .09);
+    st.x += .5 * mod(floor(st.y), 2.);
+    vec2 f = fract(st);
+    vec2 d = min(f, 1. - f);
+    vec2 aa = max(fwidth(st) * .75, vec2(.02));
+    vec2 joint = smoothstep(vec2(-.016, -.047) - aa, vec2(.016, .047) + aa, d - vec2(.019, .055));
+    float brick = hash12(floor(st));
+    float blotch = texture(tNoise, vec2(X, Y) * .012).g;
+    base *= 1. + fade * (-.25 + .41 * brick + .16 * (blotch - .5));
+    base = mix(base, vec3(.54, .31, .2), .52 * (1. - joint.x * joint.y) * fade);
+    edge = .12 * exp(-abs(Y - 1.06) * 5.) + .17 * exp(-abs(Y - 3.77) * 3.);
   }
-  if(uFinish == 2){
-    base*=vec3(.95,.901,.815)*(.964+.072*hash12(floor(vec2(X,Y)*95.)));
+  if (uFinish == 2) { // stone
+    base *= vec3(.95, .901, .815) * (.964 + .072 * hash12(floor(vec2(X, Y) * 95.)));
   }
-  if(uFinish == 3){
-    base*=.59+.29*fract(Y*.45)+.19*sin(X*4.+Y*1.7);
-    base+=vec3(.024,.045,.062)*smoothstep(.05,.95,abs(dot(N,normalize(vWorld-uCamPos))));
+  if (uFinish == 3) { // window glass
+    base *= .59 + .29 * fract(Y * .45) + .19 * sin(X * 4. + Y * 1.7);
+    base += vec3(.024, .045, .062) * smoothstep(.05, .95, abs(dot(N, normalize(vWorld - uCamPos))));
   }
   if (uHasMap > 0.5) base *= texture(tBase, vUv).rgb;
   // Warm light and cooler fill so the recess stays legible.
-  float lit = smoothstep(-.15, .49, dot(N,uSunDir)) * (.8+.2*max(N.y,0.));
+  float lit = smoothstep(-.15, .49, dot(N, uSunDir)) * (.8 + .2 * max(N.y, 0.));
   lit *= sunVisible(vWorld, N);
   vec3 sun = (uSunColor * 0.42 + uSkyColor * 0.3) * uLitGain;
   float grey = dot(uSkyColor, vec3(0.333));
   vec3 sky = (mix(uSkyColor, vec3(grey), 0.7) * 1.1 + 0.16) * uShadeTint;
-  // a little lift on faces that look up (roofs read lighter than walls in shade)
-  sky *= (0.69 + 0.2 * N.y + .13*N.z) * vec3(1.05,.98,.95); sun*=vec3(1.12,1.,.93);
-  vec3 col = mix(base * sky, base * sun, lit)*(1.-edge);
-  if(uFinish == 4){
-    vec2 grid=vec2(abs(N.z)>.5?vWorld.x:vWorld.z,vWorld.y)/vec2(2.8,3.75);
-    vec2 g=abs(fract(grid)-.5);
-    float f=step(g.x,.314)*step(g.y,.28)*step(abs(N.y),.15);
-    col=mix(col,vec3(.58,.655,.71),.71)-vec3(.098,.084,.075)*f*(.34+.66*hash12(floor(grid)))*(1.-smoothstep(150.,380.,distance(vWorld,uCamPos)));
+  sky *= (0.69 + 0.2 * N.y + .13 * N.z) * vec3(1.05, .98, .95);
+  sun *= vec3(1.12, 1., .93);
+  vec3 col = mix(base * sky, base * sun, lit) * (1. - edge);
+  if (uFinish == 4) { // distant city
+    vec2 grid = vec2(abs(N.z) > .5 ? vWorld.x : vWorld.z, vWorld.y) / vec2(2.8, 3.75);
+    vec2 g = abs(fract(grid) - .5);
+    float pane = step(g.x, .314) * step(g.y, .28) * step(abs(N.y), .15);
+    float contrast = (.34 + .66 * hash12(floor(grid))) * (1. - smoothstep(150., 380., distance(vWorld, uCamPos)));
+    col = mix(col, vec3(.58, .655, .71), .71) - vec3(.098, .084, .075) * pane * contrast;
   }
-  if(uFinish == 5){
-    vec2 gf=vec2(abs(N.z)>.5?vWorld.x:vWorld.z,vWorld.y-7.4);
-    vec2 g=abs(fract(gf/vec2(.85,1.55))-.5);
-    float f=max(smoothstep(.439,.47,g.x),smoothstep(.47,.49,g.y));
-    col=mix(vec3(.048,.1,.125)+vec3(.038,.057,.065)*smoothstep(-1.,1.,sin(gf.x*1.1+gf.y)),vec3(.49,.46,.387),f);
+  if (uFinish == 5) { // glazed bays
+    vec2 gf = vec2(abs(N.z) > .5 ? vWorld.x : vWorld.z, vWorld.y - 7.4);
+    vec2 g = abs(fract(gf / vec2(.85, 1.55)) - .5);
+    float frame = max(smoothstep(.439, .47, g.x), smoothstep(.47, .49, g.y));
+    vec3 reflection = vec3(.038, .057, .065) * smoothstep(-1., 1., sin(gf.x * 1.1 + gf.y));
+    col = mix(vec3(.048, .1, .125) + reflection, vec3(.49, .46, .387), frame);
   }
-  if(uFinish >= 1 && uFinish <= 3){
-    col*=mix(.62,1.,smoothstep(-.1,.48,Y));
-    if (X>3.16&&X<7.32&&Z<.1&&Y<3.28)col*=.66+.26*clamp(Z+.72,0.,1.);
+  if (uFinish >= 1 && uFinish <= 3) {
+    col *= mix(.62, 1., smoothstep(-.1, .48, Y));
+    if (X > 3.16 && X < 7.32 && Z < .1 && Y < 3.28) col *= .66 + .26 * clamp(Z + .72, 0., 1.);
   }
 #ifdef SUN_DEBUG
   { vec4 c = uSunVP * vec4(vWorld, 1.0); vec3 sp = c.xyz / c.w * 0.5 + 0.5; float d = texture(tSunDepth, sp.xy).r; float v = sunVisible(vWorld, N);
@@ -333,7 +335,8 @@ const materials = new Map();
 // spcc-dev: skinned = true paints a rigged person (figureVertex adds the bones to the same vertex step)
 function celFor(src, building, skinned = false) {
   const name = src.name || 'x';
-  const key = name + '|' + (building % 2) + '|' + (src.map ? src.map.uuid : '') + (skinned ? '|skin' : '');
+  // The city, tram and school reuse paint names for different surfaces.
+  const key = [name, building, src.color?.getHex(), src.map?.uuid, skinned].join('|');
   if (materials.has(key)) return materials.get(key);
   const c = src.color ? src.color.clone() : new THREE.Color(0.5, 0.5, 0.5);
   const m = new THREE.ShaderMaterial({
@@ -364,8 +367,6 @@ scene.add(site);
 const hidden = (name) => /_col$/.test(name) || /_colgroup$/.test(name) || /_lod[12]$/.test(name) || /_lod[12]_/.test(name);
 const shadowCasters = [];
 async function addGlb(g, t, index, keep) {
-  // The school, tram and city reuse material names with different finishes.
-  materials.clear();
   const root = g.scene;
   root.position.set(t[0], t[1], t[2] + 0); // gltf (X, Z, -Y)
   // site Y -> three z = 140 - Y; gltf z is -Y, so shift by 140
@@ -789,7 +790,7 @@ function place() {
   for (const update of updateTrees) update(view.eye.x, view.eye.z);
   const eye = view.eye;
   if (Math.abs(eye.x - shadowCentre.x) > 42 || Math.abs(eye.z - shadowCentre.z) > 30 || Math.abs(eye.y - shadowCentre.y) > 14) {
-    shadowCentre.copy(view.eye);
+    shadowCentre.copy(eye);
     sunShadow(sky.sunDir);
   }
   camera.position.copy(view.eye);
@@ -798,15 +799,10 @@ function place() {
   camera.aspect = renderer.domElement.width / renderer.domElement.height;
   camera.updateProjectionMatrix();
 }
-// During the upstream warm-up sequence the camera is stationary and the
-// page is still covered. Only the first pass needs a full draw.
-let firstFrame = true;
 function tick(dt) {
   for (const mixer of mixers) mixer.update(dt);
   place();
   field.update(dt, camera);
-  if (!firstFrame && !window.__tsf) return;
-  firstFrame = false;
   frame.update(dt, camera);
   sky.update(dt, camera);
   frame.exposure = sky.exposure * (look === 'zimo' ? TSF_LOOK.exposure : 1);
@@ -895,24 +891,28 @@ function makeDrawnStudent(kind) {
   const hair = new THREE.Mesh(new THREE.SphereGeometry(0.118, 16, 10, 0, Math.PI * 2, 0, Math.PI * (p.dress ? 0.72 : 0.55)), black);
   hair.position.set(0, 1.51, -0.01);
   if (p.dress) {
-    const obj=(r,sc,c,mat)=>{
-      const mesh=new THREE.Mesh(new THREE.SphereGeometry(r,14,10),mat)
-      mesh.scale.set(...sc);mesh.position.set(...c);body.add(mesh)
+    const accessory = (radius, scale, position, mat) => {
+      const mesh = new THREE.Mesh(new THREE.SphereGeometry(radius, 14, 10), mat);
+      mesh.scale.set(...scale);
+      mesh.position.set(...position);
+      body.add(mesh);
+    };
+    accessory(0.124, [1.03, 1.27, 0.95], [0, 1.49, -0.037], black);
+    accessory(0.068, [1, 0.97, 0.93], [0, 1.465, -0.137], black);
+    accessory(0.076, [0.7, 1.88, 0.78], [0, 1.36, -0.175], black);
+    accessory(0.165, [1.15, 0.48, 0.94], [0, 1.335, 0], shirt);
+    accessory(0.087, [1, 0.81, 1], [0, 1.378, 0], shirt);
+    const bag = studentPaint('bag', [0.036, 0.063, 0.088]);
+    const flap = studentPaint('flap', [0.08, 0.121, 0.174]);
+    for (const side of [-1, 1]) {
+      const m = new THREE.Mesh(new THREE.TorusGeometry(0.18, 0.017, 6, 24), bag);
+      m.position.set(side * 0.13, 1.2, -0.048);
+      m.rotation.y = Math.PI * 0.5;
+      body.add(m);
     }
-    obj(.124,[1.03,1.27,.95],[0,1.49,-.037],black)
-    obj(.068,[1,.97,.93],[0,1.465,-.137],black)
-    obj(.076,[.7,1.88,.78],[0,1.36,-.175],black)
-    obj(.165,[1.15,.48,.94],[0,1.335,0],shirt)
-    obj(.087,[1,.81,1],[0,1.378,0],shirt)
-    const bag=studentPaint('bag',[.036,.063,.088])
-    const flap=studentPaint('flap',[.08,.121,.174])
-    for (const side of [-1,1]){
-      const m=new THREE.Mesh(new THREE.TorusGeometry(.18,.017,6,24),bag)
-      m.position.set(side*.13,1.2,-.048);m.rotation.y=Math.PI*.5;body.add(m)
-    }
-    obj(.17,[.93,1.18,.49],[0,1.11,-.187],bag)
-    obj(.135,[1,.7,.33],[0,1.14,-.239],flap)
-    obj(.026,[1,.81,.26],[0,1.108,-.282],studentPaint('buckle',[.7,.49,.19]))
+    accessory(0.17, [0.93, 1.18, 0.49], [0, 1.11, -0.187], bag);
+    accessory(0.135, [1, 0.7, 0.33], [0, 1.14, -0.239], flap);
+    accessory(0.026, [1, 0.81, 0.26], [0, 1.108, -0.282], studentPaint('buckle', [0.7, 0.49, 0.19]));
   }
   body.add(head, hair, new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.05, 0.08, 8), skin).translateY(1.4));
   body.traverse((o) => (o.frustumCulled = false));
@@ -942,7 +942,7 @@ function makeDrawnStudent(kind) {
 
 // spcc-dev people: the Tripo people, rigged by tools/characters/rig_student.py (19 bones; clips idle, walk, run,
 // made for 1.4 m/s and 3.6 m/s, the walk's own speeds). They face +z in their own frame and are painted with the
-// buildings' two-tone shader plus skinning. They stay off the sun layer: the sun's shadow map is drawn once.
+// buildings' two-tone shader plus skinning. They stay off the sun layer: they cast simple ground shadows instead.
 const PEOPLE = ['boy', 'girl', 'principal', 'father', 'mother'];
 Object.assign(INK, { m_person_boy: 0.358, m_person_girl: 0.384, m_person_principal: 0.41, m_person_father: 0.436, m_person_mother: 0.462 });
 const served = new Set(((await (await fetch(base + 'manifest.json')).json()).files ?? []).map((f) => f.path));
@@ -965,10 +965,13 @@ function makePerson(name) {
   });
   const mixer = new THREE.AnimationMixer(g.scene);
   mixers.push(mixer);
-  const act = {};
+  const act = Object.create(null);
   for (const clip of g.animations) {
-    act[clip.name] = mixer.clipAction(clip);
-    act[clip.name].play().setEffectiveWeight(clip.name === 'idle' ? 1 : 0);
+    // Tripo exports can contain Blender suffixes such as "idle.001".
+    const key = clip.name.replace(/\.\d+$/, '').toLowerCase();
+    if (act[key] || !['idle', 'walk', 'run'].includes(key)) continue;
+    act[key] = mixer.clipAction(clip);
+    act[key].play().setEffectiveWeight(key === 'idle' ? 1 : 0);
   }
   scene.add(g.scene);
   made[name] = { root: g.scene, act };
@@ -980,7 +983,9 @@ function standPerson(name, X, Y, heading, t) {
   const z = 140 - Y;
   root.position.set(X, heightAt(X, z), z);
   root.rotation.y = Math.PI - heading;
-  act.idle.time = t;
+  if (act.idle) act.idle.time = t;
+  const slot = ['principal', 'father', 'mother'].indexOf(name);
+  field.ground.uniforms.uGuests.value[slot].set(X, z, 0.75, 1.4);
 }
 const TURN = Math.PI * 2;
 const smooth = (a) => a * a * (3 - 2 * a);
@@ -991,12 +996,14 @@ function makeStudent(kind) {
   if (!people[kind]) return makeDrawnStudent(kind);
   const { root, act } = makePerson(kind);
   root.visible = false;
+  if (!act.idle || !act.walk || !act.run) return makeDrawnStudent(kind);
   for (const a of [act.walk, act.run]) a.setEffectiveTimeScale(0);
   return {
     place(x, y, z, heading) {
       root.position.set(x, y, z);
       root.rotation.y = Math.PI - heading;
       root.visible = true;
+      field.uniforms.uWalker.value.set(x, z, 0.83, 1.43);
     },
     pose(phase, amount, run = 0) {
       const at = ((phase / TURN) % 1 + 1) % 1;
@@ -1009,6 +1016,7 @@ function makeStudent(kind) {
     },
     hide() {
       root.visible = false;
+      field.uniforms.uWalker.value.w = 0;
     },
   };
 }
@@ -1017,6 +1025,6 @@ function makeStudent(kind) {
 if (people.principal) standPerson('principal', 18, -10.2, Math.PI, 0.5);
 if (people.father) standPerson('father', 16.3, -12.6, Math.atan2(1.7, 2.4), 1.2);
 if (people.mother) standPerson('mother', 19.8, -12.8, Math.atan2(-1.8, 2.6), 2.1);
-for (let i = 0; i < 8; i++) tick(1 / 30);
+tick(1 / 30);
 $('loading').style.display = 'none';
 window.__tsf = { relight: (h) => { sky.setHour(h); cast(sky.sunDir); sunShadow(sky.sunDir); }, ready: true, timings, renderer, scene, camera, field, frame, sky, setView, setEye, heightAt, makeStudent, tick, people: () => Object.keys(people), info: () => renderer.info };

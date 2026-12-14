@@ -1,4 +1,4 @@
-// Third-person follow camera: orbits the student at a fixed distance, looking at their head.
+// Third-person follow camera: orbits the student and settles behind them after arrival.
 import type { Pos } from "./move.ts";
 
 export const EYE_HEIGHT = 1.45; // metres, what the camera looks at above the feet
@@ -18,14 +18,17 @@ export function followView(
   feet: Pos & { h: number },
   orbit: Orbit,
   ground: (X: number, Y: number) => number,
+  aspect = 1,
 ) {
   // At the gate the camera opens wide over one shoulder, then settles behind
   // the student as they move. Keep clearance under the whole transition.
   const amount = orbit.arrival ?? 0;
   const distance = DISTANCE + amount * 2.75;
+  // A full shoulder offset would crop the student on portrait screens.
+  const shoulder = 1.51 * amount * Math.min(1, aspect);
   const target = {
-    X: feet.X + 1.51 * amount * Math.cos(orbit.heading),
-    Y: feet.Y - 1.51 * amount * Math.sin(orbit.heading),
+    X: feet.X + shoulder * Math.cos(orbit.heading),
+    Y: feet.Y - shoulder * Math.sin(orbit.heading),
     h: feet.h + EYE_HEIGHT + 0.78 * amount,
   };
   const pitch = orbit.pitch - 0.28 * amount;

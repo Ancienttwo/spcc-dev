@@ -27,6 +27,7 @@ uniform sampler2D tSoilN;
 uniform sampler2D tDirt;
 uniform sampler2D tDirtN;
 uniform float uHeight;
+uniform vec4 uGuests[3];
 in vec3 vWorld;
 in vec3 vNormal;
 
@@ -68,13 +69,18 @@ void main() {
   vec3 ash = mix(vec3(0.010, 0.009, 0.009), vec3(0.12, 0.115, 0.11), smoothstep(0.42, 0.72, ashN) * 0.5 + step(0.975, fleck) * 0.5);
   albedo = mix(albedo, ash, charred);
 
-  vec2 uv=mat2(.963,.270,-.270,.963)*(vWorld.xz-vec2(15.4,146.2));
-  vec2 slab=uv/vec2(1.1,.72); slab.x+=.5*mod(floor(slab.y),2.);
-  vec2 seam=min(fract(slab),1.-fract(slab));
-  float k=1.-smoothstep(.003,.003+fwidth(slab.y),min(seam.x,seam.y));
-  albedo*=1.+bare*(.068*(hash12(floor(slab))-.5)-.32*k)*(1.-smoothstep(9.,30.,dist));
-  albedo*=mix(1.,.58, (1.-smoothstep(0.,.62,uv.y)) * step(0.,uv.y)*step(0.,uv.x)*step(uv.x,10.4));
+  // Staggered paving at the school steps, fading before it aliases.
+  vec2 uv = mat2(.963, .270, -.270, .963) * (vWorld.xz - vec2(15.4, 146.2));
+  vec2 slab = uv / vec2(1.1, .72);
+  slab.x += .5 * mod(floor(slab.y), 2.);
+  vec2 seam = min(fract(slab), 1. - fract(slab));
+  float k = 1. - smoothstep(.003, .003 + max(.0001, fwidth(slab.y)), min(seam.x, seam.y));
+  albedo *= 1. + bare * (.068 * (hash12(floor(slab)) - .5) - .32 * k) * (1. - smoothstep(9., 30., dist));
+  albedo *= mix(1., .58, (1. - smoothstep(0., .62, uv.y)) * step(0., uv.y) * step(0., uv.x) * step(uv.x, 10.4));
   float cloud = cloudAt(vWorld.xz);
+  if (dist < 60.) {
+    for (int i = 0; i < 3; i++) cloud *= walkerShade(vWorld.xz, uGuests[i]);
+  }
   float glow = texture(tGlow, suv).g + lampAt(vWorld) * mix(1.0, 0.35, standing);
   float shade = mix(1.0, 0.3, standing);
   vec3 c = albedo * (uSunColor * cloud * max(dot(N, uSunDir), 0.0) * shade + mix(uBounceColor, uSkyColor, N.y * 0.5 + 0.5) * mix(1.0, 0.4, standing));
@@ -171,6 +177,7 @@ function warpedGrid(inner = 80, outer = 60, growth = 1.06) {
 export function createGround(shared, textures, { height = 0.52, extentMin, texel }) {
   const uniforms = {
     ...shared,
+    uGuests: { value: [new THREE.Vector4(0, 0, 0, 0), new THREE.Vector4(0, 0, 0, 0), new THREE.Vector4(0, 0, 0, 0)] },
     uGroundOrigin: { value: new THREE.Vector2() },
     tSoil: { value: textures.soil },
     tSoilN: { value: textures.soilNormal },

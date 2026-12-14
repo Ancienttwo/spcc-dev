@@ -1,6 +1,6 @@
 // Brings up the walk once the scene and the walk grid are both in, and hands the page what it needs.
 import { useCallback, useEffect, useRef, useState } from "react";
-import { GATE } from "../Campus";
+import { GATE } from "../site";
 import { Walk } from "./controller.ts";
 import { loadWalk, type Spot, type WalkGrid } from "./grid.ts";
 import type { MoveInput } from "./move.ts";

@@ -2,6 +2,7 @@
 
 export type Lang = "zh-Hant" | "en";
 
+export const GATE = "front_gate";
 export const CONTACT_EMAIL = "hello@spcc.dev";
 
 export interface SiteCopy {

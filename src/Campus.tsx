@@ -1,8 +1,6 @@
 import { type ReactNode, useEffect, useRef, useState } from "react";
-import { type Lang, siteCopy } from "./site";
+import { GATE, type Lang, siteCopy } from "./site";
 import type { Spot } from "./walk/grid";
-
-export const GATE = "front_gate";
 
 export function useLanguage() {
   const [lang, setLang] = useState<Lang>("zh-Hant");
