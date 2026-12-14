@@ -31,12 +31,14 @@ For example, `/walk?lang=en&spot=courtyard` starts in the courtyard in English. 
 places during the walk. Use WASD or the arrow keys to move, Shift to run and Q/E or dragging to turn.
 On touchscreens, slide on the left to move and drag on the right to look around.
 
-在正門或庭院按 F 或點「進入主樓」，以第一身走進想像重建的校舍。課室等房間可直接走入，
-走廊兩端可轉樓層或離開。地圖會標出所在房間。
+在正門或庭院按 F 或點按鈕，跟隨學生進入想像重建的校舍。走廊盡頭左上右下，
+走到半層平台後橫過扶手，再折返。主樓 2 樓向左通體育館，2、3 樓向右通東翼。
+手機可用左拇指移動、右側拖動轉向，或點 180° 回頭。
 
-At the front gate or courtyard press F or tap the entrance prompt to explore the imagined main
-block in first person. Walk through open room doors. Use the prompt at the far end of the corridor
-to change floors and the other end to go outside. Open the map to locate your room.
+Press F or tap at the front gate (3/F) or courtyard (2/F). Walk the stairs at the end of each
+corridor. Take the left flight up or the right flight down, cross the landing and turn back.
+The map lists the imagined rooms. Two covered walks link Main 3/F to East 5/F and Main 2/F to
+East 4/F. Walk west from Main 2/F to the sports hall. The sports equipment is scenery.
 
 Use `?quality=low` for a lighter render or `?capture=1` to preserve the drawing buffer for a capture.
 At medium quality the front gate uses a warm afternoon light. Brickwork, windows and the doors are

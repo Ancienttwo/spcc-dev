@@ -24,4 +24,6 @@ single crown silhouette beyond that. Instances are regrouped after 6 m of camera
 The local depth map follows the viewer in steps, while the baked terrain shade covers the full site.
 
 `scene/interior.js` and `scene/schoolFurniture.js` build the imagined main block from
-`src/walk/interior.ts` when a player first visits a floor. They share the outdoor WebGL renderer.
+`src/walk/interior.ts` when a player first visits a floor. `scene/schoolStairs.js` builds the stairs
+and bridges, and `scene/sportsHall.js` builds the west court. Indoors the existing student
+moves into the room scene and the same renderer draws directly to the multisampled canvas.

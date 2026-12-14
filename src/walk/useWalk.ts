@@ -107,5 +107,14 @@ export function useWalk(canvas: React.RefObject<HTMLCanvasElement | null>) {
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
   }, [takePassage]);
-  return { stage, spots, current, start, teleport, place, takePassage };
+  return {
+    stage,
+    spots,
+    current,
+    start,
+    teleport,
+    place,
+    takePassage,
+    turnAround: () => walk.current?.turnAround(),
+  };
 }

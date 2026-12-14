@@ -1,7 +1,27 @@
 // Imagined pre-rebuild main block. Plan coordinates are metres, looking down -Z on entry.
 import * as T from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { plans, HALF_HALL, HALF_WIDTH, LENGTH, DOOR } from '../../../src/walk/interior.ts';
+import {
+  HALF_HALL,
+  HALF_WIDTH,
+  LENGTH,
+  DOOR,
+  buildings,
+  wingAt,
+  layoutAt,
+  elevation,
+  insideHeight,
+  reachable,
+  nextLevel,
+  levelName,
+  SPORTS,
+  bridgeAt,
+  GYM_DOOR,
+  LANDING,
+  STAIR_START,
+} from '../../../src/walk/interior.ts';
+import { circulation } from './schoolStairs.js';
+import { sportsHall } from './sportsHall.js';
 import { furnish } from './schoolFurniture.js';
 
 function painted(w, h, draw) {
@@ -16,7 +36,10 @@ function painted(w, h, draw) {
 }
 
 function sign(title, sub, bg = '#15483d', fg = '#ffebbc') {
-  return painted(768, 216, (c, w, h) => {
+  return painted(512, 144, (c, w, h) => {
+    c.scale(w / 768, h / 216);
+    w = 768;
+    h = 216;
     c.fillStyle = bg;
     c.fillRect(0, 0, w, h);
     c.strokeStyle = fg;
@@ -73,15 +96,8 @@ function daylight() {
   });
 }
 
-function build(plan) {
-  const scene = new T.Scene();
-  scene.background = new T.Color(0xcbe5ef);
-  scene.fog = new T.FogExp2(0xfff2de, 0.029);
-  scene.add(new T.HemisphereLight(0xfff7ee, 0xeac69e, 1.93));
-  const sun = new T.DirectionalLight(0xffedc3, 1.36);
-  sun.position.set(-5, 7, 3);
-  scene.add(sun);
-  const green = plan.floor === 3 ? 0x38665b : 0x435f77;
+function model(green, draw) {
+  const scene = new T.Group();
   const ivory = 0xf7e8c7,
     oak = 0x824929,
     trim = 0x573421,
@@ -112,6 +128,15 @@ function build(plan) {
     scene.add(o);
     return o;
   }
+  draw({ scene, solid, box, round, picture, painted, sign, green, ivory, oak, trim, brass });
+  const merged = mergeGeometries(parts);
+  scene.add(new T.Mesh(merged, new T.MeshLambertMaterial({ vertexColors: true })));
+  for (const g of parts) g.dispose();
+  return scene;
+}
+
+function build(plan, kit) {
+  const { scene, solid, box, round, picture, green, ivory, oak, trim, brass } = kit;
   const wood = paving(true),
     tile = paving(false);
   function floor(x, y, w, d, texture) {
@@ -160,27 +185,24 @@ function build(plan) {
     box(side * W, L / 2, 0.47, 0.19, L, 0.94, green);
     box(side * W, L / 2, 3.58, 0.19, L, 0.61, ivory);
     for (let y = 0; y <= L; y += 3) box(side * W, y, 2.1, 0.19, 0.56, 2.4, ivory);
-    for (let j = -7; j < 15; j++) {
-      const h = 2 + random() * 9;
-      const bx = side * (W + 13 + random() * 7),
-        by = j * 3;
-      box(bx, by, h / 2 - 4, 3, 2.75, h + 8, j % 2 ? 0xc0c8c6 : 0xe8d7be);
-      for (let k = -3; k < h - 0.55; k += 1.2)
-        for (const dy of [-0.74, 0, 0.74]) box(bx - side * 1.51, by + dy, k, 0.05, 0.48, 0.69, sky);
-    }
-    for (let j = -3; j < 9; j++) {
-      const bx = side * (W + 3 + random() * 4),
-        by = j * 3.3;
-      const top = plan.floor === 3 ? -0.28 + random() * 2 : 1.28 + random() * 2;
-      round(bx, by, top - 3, 0.18, 6, trim);
-      for (let k = 0; k < 17; k++) {
-        const geo = new T.IcosahedronGeometry(1, 0).scale(1.48, 1.26, 1.42);
+    // Scenery stays on the far side of each window, clear of the gym and bridge.
+    for (let j = -2; j <= 7; j++) {
+      const h = 3 + random() * 7;
+      const bx = side * (W + 4.5 + random()),
+        by = j * 2.5;
+      box(bx, by, h / 2 - 2, 1.7, 2.4, h + 4, j % 2 ? 0xc0c8c6 : 0xe8d7be);
+      for (let k = 0; k < h - 0.4; k += 1.2)
+        for (const dy of [-0.64, 0, 0.64]) box(bx - side * 0.86, by + dy, k, 0.04, 0.43, 0.68, sky);
+      const top = 1 + random() * 1.5;
+      round(side * (W + 2), by, top - 1.6, 0.1, 3.2, trim);
+      for (let k = 0; k < 8; k++) {
+        const geo = new T.IcosahedronGeometry(1, 0).scale(0.78, 0.83, 1.12);
         solid(
           geo,
           [0x487666, 0x638c58, 0x799658, 0x8aa15d][k % 4],
-          bx + random() * 2 - 1,
-          by + random() * 3 - 1.5,
-          top + random() * 1.5 - 1,
+          side * (W + 2) + random() - 0.5,
+          by + random() * 1.6 - 0.8,
+          top + random() - 0.6,
           k,
         );
       }
@@ -199,10 +221,12 @@ function build(plan) {
       box(x - side * 0.08, y, 0.96, 0.31, 2.62, 0.1, oak);
     }
   }
-  for (const end of [0, L]) {
-    wall(0, end, 2 * W, 0.16);
-    const f = end ? 1 : -1,
-      rot = end ? 0 : Math.PI;
+  for (const side of [-1, 1]) wall((side * (W + A)) / 2, L, W - A, 0.16);
+  wall(0, 0, 2 * W, 0.16);
+  const exit = plan.wing === 'main' && (plan.floor === 3 || plan.floor === 2);
+  if (exit) {
+    const end = 0;
+    const f = -1;
     for (const side of [-1, 1]) {
       const x = side * 0.56;
       box(x, end - f * 0.16, 1.34, 1.1, 0.14, 2.68, trim);
@@ -214,14 +238,18 @@ function build(plan) {
       box(side * 1.19, end - f * 0.16, 1.44, 0.14, 0.3, 2.88, oak);
     }
     box(0, end - f * 0.16, 2.92, 2.78, 0.29, 0.57, trim);
-    const label = end
-      ? plan.floor === 3
-        ? ['樓梯　↓  2/F', 'STAIRS  •  COURTYARD']
-        : ['樓梯　↑  3/F', 'STAIRS  •  MAIN ENTRANCE']
-      : plan.floor === 3
-        ? ['正　門', 'MACDONNELL ROAD']
-        : ['庭　院', 'COURTYARD'];
-    picture(sign(...label), 0, end - f * 0.318, 2.92, 2.02, 0.5, rot);
+    const label = plan.floor === 3 ? ['正　門', 'MACDONNELL ROAD'] : ['庭　院', 'COURTYARD'];
+    picture(sign(...label), 0, 0.318, 2.92, 2.02, 0.5, Math.PI);
+  } else {
+    picture(
+      sign(levelName(plan.floor), plan.wing === 'east' ? 'EAST WING' : 'MAIN BLOCK'),
+      0,
+      0.1,
+      1.96,
+      2.5,
+      0.78,
+      Math.PI,
+    );
   }
   for (let y = 0; y <= L; y += 3) {
     box(0, y, 3.66, 2 * A + 0.25, 0.24, 0.27, ivory);
@@ -268,10 +296,6 @@ function build(plan) {
     scene.add(light);
   }
   furnish(plan, { solid, box, round, sign, picture, painted, shadow, green, ivory, oak, trim, brass });
-  const merged = mergeGeometries(parts);
-  scene.add(new T.Mesh(merged, new T.MeshLambertMaterial({ vertexColors: true })));
-  for (const g of parts) g.dispose();
-  return scene;
 }
 
 function notice(room, k) {
@@ -299,17 +323,165 @@ function notice(room, k) {
   });
 }
 
+function release(group) {
+  group.removeFromParent();
+  const resources = new Set();
+  group.traverse((o) => {
+    if (!o.isMesh) return;
+    resources.add(o.geometry);
+    resources.add(o.material);
+    if (o.material.map) resources.add(o.material.map);
+  });
+  for (const resource of resources) resource.dispose();
+}
+
 export function interiorView(renderer) {
+  const scene = new T.Scene();
+  scene.background = new T.Color(0xcbe5ef);
+  scene.fog = new T.FogExp2(0xfff2de, 0.022);
+  scene.add(new T.HemisphereLight(0xfff7ee, 0xeac69e, 1.93));
+  const sun = new T.DirectionalLight(0xffedc3, 1.36);
+  sun.position.set(-5, 7, 3);
+  scene.add(sun);
   const floors = new Map();
-  const camera = new T.PerspectiveCamera(72, 1, 0.045, 55);
-  return (level, x, y, heading, pitch) => {
-    if (!floors.has(level)) floors.set(level, build(plans[level]));
+  const camera = new T.PerspectiveCamera(72, 1, 0.045, 70);
+  let core, gym;
+  function show(wing, n) {
+    const key = wing + n;
+    let group = floors.get(key);
+    if (!group) {
+      const color =
+        wing === 'east' ? 0x326977 : n === 3 ? 0x38665b : n === 2 ? 0x435f77 : n < 0 ? 0x57675b : 0x674b3d;
+      group = model(color, (kit) => build(layoutAt(wing, n), kit));
+      group.position.set(buildings[wing].x, elevation(wing, n), 0);
+      group.scale.y = buildings[wing].rise / 3.9;
+      scene.add(group);
+    }
+    group.visible = true;
+    floors.delete(key);
+    floors.set(key, group);
+  }
+  // The same rig and mixer travel between scenes. Outdoor cel materials depend
+  // on the exterior frame buffers, so keep a lit indoor material per mesh.
+  const materials = new WeakMap();
+  let avatar = null,
+    outside = null,
+    distance = 3;
+  function leave() {
+    if (!avatar) return;
+    avatar.traverse((o) => {
+      if (o.isMesh) o.material = materials.get(o).outdoor;
+    });
+    outside.add(avatar);
+    avatar = null;
+    distance = 3;
+  }
+  function enter(model) {
+    if (avatar === model) return;
+    leave();
+    outside = model.parent;
+    avatar = model;
+    scene.add(model);
+    avatar.traverse((o) => {
+      if (!o.isMesh) return;
+      if (!materials.has(o)) {
+        const u = o.material.uniforms;
+        const c = u.uBase.value;
+        const indoor = new T.MeshLambertMaterial({
+          map: u.tBase.value,
+          color: new T.Color(c.x, c.y, c.z),
+          side: T.DoubleSide,
+        });
+        materials.set(o, { outdoor: o.material, indoor });
+      }
+      o.material = materials.get(o).indoor;
+    });
+  }
+  const shade = painted(128, 128, (c) => {
+    const g = c.createRadialGradient(64, 64, 5, 64, 64, 64);
+    g.addColorStop(0, '#311a0f96');
+    g.addColorStop(1, '#311a0f00');
+    c.fillStyle = g;
+    c.fillRect(0, 0, 128, 128);
+  });
+  const contact = new T.Mesh(
+    new T.PlaneGeometry(1.06, 0.69),
+    new T.MeshBasicMaterial({
+      map: shade,
+      transparent: true,
+      depthWrite: false,
+      polygonOffset: true,
+      polygonOffsetFactor: -1,
+      polygonOffsetUnits: -1,
+    }),
+  );
+  contact.rotation.x = -Math.PI / 2;
+  scene.add(contact);
+  function draw(level, x, y, heading, pitch, student, dt) {
+    enter(student);
+
+    if (!core) {
+      core = model(0x366154, circulation);
+      scene.add(core);
+    }
+    const wing = wingAt(x);
+    const localX = x - buildings[wing].x;
+    for (const f of floors.values()) f.visible = false;
+    if (x >= GYM_DOOR - 4) show(wing, level);
+    const link = bridgeAt(wing, level);
+    if (link && y > LENGTH - 1) {
+      show('main', link.main);
+      show('east', link.east);
+    }
+    if (y > STAIR_START && Math.abs(localX) < HALF_HALL) {
+      const other = level + (localX < 0 ? 1 : -1);
+      if (other >= buildings[wing].min && other <= buildings[wing].max) show(wing, other);
+    }
+    // Retain the active floor, the next landing and the far end of the bridge.
+    while (floors.size > 3) {
+      const oldest = floors.keys().next().value;
+      release(floors.get(oldest));
+      floors.delete(oldest);
+    }
+    const nearCourt = wing === 'main' && level === SPORTS && (y > LENGTH - 3 || x < GYM_DOOR);
+    if (nearCourt && !gym) {
+      gym = model(0x285745, sportsHall);
+      gym.position.y = elevation('main', SPORTS);
+      scene.add(gym);
+    }
+    if (gym) gym.visible = nearCourt;
+    const feet = insideHeight(level, { X: x, Y: y });
+    const onSteps = y > STAIR_START && y < LANDING && Math.abs(localX) < HALF_HALL;
+    contact.visible = !onSteps;
+    contact.position.set(x, feet + 0.016, -y);
+    const sin = Math.sin(heading),
+      cos = Math.cos(heading);
+    const player = { X: x, Y: y };
+    const portrait = renderer.domElement.width < renderer.domElement.height;
+    const back = portrait ? 3.23 : 3.05;
+    let clearance = 0;
+    // Trace the whole arm to keep the camera on the player's side of door frames.
+    for (let d = 0.08; d <= back; d += 0.08) {
+      const X = x - d * sin,
+        Y = y - d * cos;
+      if (!reachable(level, player, X, Y, true)) break;
+      clearance = d;
+    }
+    distance = Math.min(clearance, distance + 5 * dt);
+    const eye = { X: x - distance * sin, Y: y - distance * cos };
+    const eyeLevel = nextLevel(level, player, eye);
+    const eyeFloor = insideHeight(eyeLevel, eye);
+    const look = Math.min(1, distance / 1.3);
+    const ceiling = buildings[wing].rise - 0.76;
+    const height = Math.min(ceiling, Math.max(1.75, 1.99 + pitch * 1.3) + 0.32 * (1 - look));
     camera.aspect = renderer.domElement.width / renderer.domElement.height;
-    camera.fov = camera.aspect < 1 ? 85 : 71;
+    camera.fov = portrait ? 83 : 69;
     camera.updateProjectionMatrix();
-    camera.position.set(x, 1.56, -y);
-    camera.rotation.set(-pitch, -heading, 0, 'YXZ');
+    camera.position.set(eye.X, eyeFloor + height, -eye.Y);
+    const ahead = 0.72 + (1 - look) * 0.28;
+    camera.lookAt(x + sin * ahead, feet + 1.28 - pitch * 1.16, -y - cos * ahead);
     renderer.setRenderTarget(null);
-    renderer.render(floors.get(level), camera);
-  };
+    renderer.render(scene, camera);
+  }
+  return { draw, leave };
 }

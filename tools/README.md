@@ -51,7 +51,9 @@ trunk, and joined to a teleport spot. `data/walk/spots.json` holds the teleport 
 run: points that must be reachable from a named spot, and points that must stay blocked. The exterior grid still has separate front gate and
 courtyard components. The main block connects them through the 3/F and 2/F corridors.
 `src/walk/interior.ts` holds the imagined floor plans, passage locations and collision footprints.
-The indoor camera and furnishings use those plans directly. No additional GLB build is needed.
+The indoor follow camera, stairs and furnishings use those plans directly. Main B2–5/F and
+East G/F–6/F use the storey intervals from `pre2008.py`. Room assignments, the bridges,
+the sports facilities and their placement are invented. No additional GLB build is needed.
 
 ## People
 
@@ -107,7 +109,7 @@ The pack step fails if the scene is over the budget in the implementation plan:
 | Far buildings                                           | 4 MB  |
 | Terrain                                                 | 3 MB  |
 | School, tram, trees, walk grid                          | 3 MB  |
-| Imagined interiors (later; 2 MB per building)           | 8 MB  |
+| Packed interior assets (2 MB per building)              | 8 MB  |
 | People (two students, the principal, two parents)       | 4 MB  |
 | Everything loaded before you can walk                   | 15 MB |
 | Everything                                              | 45 MB |

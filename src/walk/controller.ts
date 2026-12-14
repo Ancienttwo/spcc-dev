@@ -3,13 +3,19 @@ import { clampPitch, followView, type Orbit } from "./camera.ts";
 import type { WalkGrid } from "./grid.ts";
 import { WalkInput } from "./input.ts";
 import {
+  buildings,
   type Floor,
-  LENGTH,
+  HALF_HALL,
+  insideHeight,
+  nextLevel,
   type Passage,
   type Place,
   passageAt,
-  plans,
+  reachable,
   roomAt,
+  STAIR_START,
+  type Wing,
+  wingAt,
 } from "./interior.ts";
 import {
   approach,
@@ -44,6 +50,7 @@ function settle(x: number): number {
 
 export type Location = {
   floor: Floor | null;
+  wing: Wing;
   room: Place | null;
   passage: Passage | null;
   outside: string;
@@ -82,16 +89,30 @@ export class Walk {
   private ground = (X: number, Y: number) => this.scene.heightAt(X, toThreeZ(Y));
 
   private report() {
-    const room = this.floor ? roomAt(this.floor, this.pos) : null;
+    const room = this.floor !== null ? roomAt(this.floor, this.pos) : null;
     const passage = passageAt(this.floor, this.pos);
     if (
       this.location?.room === room &&
+      this.location.floor === this.floor &&
       this.location.passage === passage &&
       this.location.outside === this.outside
     )
       return;
-    this.location = { room, passage, floor: this.floor, outside: this.outside };
+    this.location = {
+      wing: wingAt(this.pos.X),
+      room,
+      passage,
+      floor: this.floor,
+      outside: this.outside,
+    };
     this.onLocation?.(this.location);
+  }
+
+  turnAround() {
+    this.orbit.heading += Math.PI;
+    this.facing = this.orbit.heading;
+    this.orbit.pitch = 0.04;
+    this.velocity = { X: 0, Y: 0 };
   }
 
   takePassage() {
@@ -101,13 +122,12 @@ export class Walk {
       this.teleport(door.destination);
       return;
     }
-    const stairs = this.floor !== null;
+
     this.floor = door.destination;
-    this.student.hide();
     this.amount = this.run = 0;
-    this.pos = { X: 0, Y: stairs ? LENGTH - 1.55 : 1.55 };
+    this.pos = { X: 0, Y: 3.3 };
     this.velocity = { X: 0, Y: 0 };
-    this.orbit.heading = this.facing = stairs ? Math.PI : 0;
+    this.orbit.heading = this.facing = 0;
     this.orbit.pitch = 0.04;
     this.orbit.arrival = 0;
     this.report();
@@ -145,7 +165,11 @@ export class Walk {
 
   private walk(dt: number, ask: MoveInput) {
     const wish = wishVector(ask, this.orbit.heading);
-    const top = ask.run ? RUN_SPEED : WALK_SPEED;
+    const onSteps =
+      this.floor !== null &&
+      this.pos.Y > STAIR_START - 0.6 &&
+      Math.abs(this.pos.X - buildings[wingAt(this.pos.X)].x) < HALF_HALL;
+    const top = ask.run ? (onSteps ? 2.05 : RUN_SPEED) : WALK_SPEED;
     const v = this.velocity;
     const go = { X: wish.X * top, Y: wish.Y * top };
     const dX = travel(v.X, go.X, ACCEL, dt);
@@ -153,18 +177,21 @@ export class Walk {
     this.velocity = { X: approach(v.X, go.X, ACCEL, dt), Y: approach(v.Y, go.Y, ACCEL, dt) };
     const still = Math.hypot(this.velocity.X, this.velocity.Y) < REST;
     if (still) this.velocity = { X: 0, Y: 0 };
+    const level = this.floor;
     const next = still
       ? this.pos
-      : slide(this.floor ? plans[this.floor] : this.grid, this.pos, dX, dY);
+      : slide(
+          level === null ? this.grid : { walkable: (x, y) => reachable(level, this.pos, x, y) },
+          this.pos,
+          dX,
+          dY,
+        );
     const moved = Math.hypot(next.X - this.pos.X, next.Y - this.pos.Y);
     if (moved > 0) {
       const way = headingOf({ X: next.X - this.pos.X, Y: next.Y - this.pos.Y });
       this.facing = turnToward(this.facing, way, TURN_RATE * dt);
     }
-    if (this.floor) {
-      this.pos = next;
-      return;
-    }
+    if (level !== null) this.floor = nextLevel(level, this.pos, next);
     this.pose(moved / dt, dt);
     // one cycle per stride, the stride each person's clips are made for (tools/characters/rig_m2m.py)
     const { walk, run } = this.student.strides;
@@ -180,13 +207,18 @@ export class Walk {
   }
 
   private draw(dt: number) {
-    if (this.floor) {
+    if (this.floor !== null) {
+      const h = insideHeight(this.floor, this.pos);
+      this.student.place(this.pos.X, h, -this.pos.Y, this.facing);
+      this.student.pose(this.phase, this.amount, this.run);
       this.scene.drawInside(
         this.floor,
         this.pos.X,
         this.pos.Y,
         this.orbit.heading,
         this.orbit.pitch,
+        this.student,
+        dt,
       );
       return;
     }

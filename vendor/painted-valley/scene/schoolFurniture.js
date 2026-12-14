@@ -26,6 +26,67 @@ export function furnish(plan, kit) {
     const { x, y, w, d, kind } = f;
     shadow(x, y, w * 1.42 + 0.4, d * 1.32 + 0.37);
     switch (kind) {
+      case 'pingpong':
+        legs(x, y, w, d, 0.72, iron);
+        box(x, y, 0.74, w, d, 0.065, 0x145880);
+        for (const side of [-1, 1]) {
+          box(x, y + side * (d / 2 - 0.012), 0.775, w, 0.021, 0.008, ivory);
+          box(x + side * (w / 2 - 0.01), y, 0.775, 0.021, d, 0.008, ivory);
+        }
+        box(x, y, 0.775, w, 0.012, 0.008, ivory);
+        box(x, y, 0.85, 0.014, d + 0.18, 0.15, iron);
+        box(x, y, 0.93, 0.018, d + 0.18, 0.014, ivory);
+        round(x + 0.82, y - 0.23, 0.79, 0.085, 0.019, 0xa52c22);
+        box(x + 0.93, y - 0.23, 0.79, 0.14, 0.032, 0.017, honey);
+        solid(new T.SphereGeometry(0.023, 10, 8), ivory, x + 0.65, y - 0.21, 0.8);
+        break;
+      case 'lockers':
+        for (let i = 0; i < 12; i++) {
+          const xx = x - w / 2 + ((i + 0.5) * w) / 12,
+            s = y % 9 < 4.5 ? 1 : -1;
+          box(xx, y, 1.02, w / 12 - 0.012, d, 2.04, i % 2 ? 0x497373 : 0x527e7b);
+          box(xx - 0.14, y + (s * d) / 2, 1.02, 0.04, 0.04, 0.19, brass);
+          for (let j = 0; j < 4; j++) box(xx, y + (s * d) / 2, 1.63 + j * 0.047, 0.32, 0.022, 0.016, iron);
+        }
+        break;
+      case 'mat':
+        box(x, y, 0.046, w, d, 0.092, 0x487f94);
+        for (const s of [-1, 1]) box(x + s * 0.84, y, 0.098, 0.045, d, 0.01, ivory);
+        break;
+      case 'weights':
+        legs(x, y, w, d, 0.86, iron);
+        for (const h of [0.35, 0.83]) {
+          box(x, y, h, w, d, 0.07, 0x54605f);
+          for (let i = -1; i <= 1; i++) {
+            box(x + i * 0.47, y, h + 0.14, 0.36, 0.044, 0.04, brass);
+            for (const s of [-1, 1])
+              solid(
+                new T.CylinderGeometry(0.105, 0.105, 0.1, 10).rotateZ(Math.PI / 2),
+                iron,
+                x + i * 0.47 + s * 0.135,
+                y,
+                h + 0.14,
+              );
+          }
+        }
+        break;
+      case 'bed':
+        legs(x, y, w, d, 0.57, iron);
+        box(x, y, 0.61, w, d, 0.19, ivory);
+        box(x - 0.75, y, 0.77, 0.43, d * 0.72, 0.12, 0xffffff);
+        box(x + 0.35, y, 0.736, 1.4, d, 0.063, 0x74a9ab);
+        break;
+      case 'computers':
+        box(x, y + 0.21, 0.75, w, 0.78, 0.08, honey);
+        legs(x, y + 0.21, w, 0.78, 0.72, trim);
+        for (const dx of [-0.54, 0.54]) {
+          seat(x + dx, y - 0.4, 0.48, 0.41);
+          box(x + dx, y + 0.39, 1.08, 0.62, 0.39, 0.56, 0xcfc9a8);
+          box(x + dx, y + 0.19, 1.1, 0.5, 0.02, 0.4, 0x244859);
+          box(x + dx, y - 0.033, 0.817, 0.55, 0.176, 0.05, ivory);
+          box(x + dx + 0.35, y - 0.04, 0.827, 0.093, 0.14, 0.066, ivory);
+        }
+        break;
       case 'plant':
         round(x, y, 0.27, 0.244, 0.52, 0xa85438, 0.16);
         round(x, y, 0.53, 0.265, 0.09, 0xc77651);
@@ -150,10 +211,10 @@ export function furnish(plan, kit) {
     }
   }
   for (const r of plan.rooms) {
-    if (r.id === 'library' || r.id === 'office') continue;
+    if (r.use === 'library' || r.use === 'office') continue;
     const x = ((HALF_HALL + HALF_WIDTH) / 2) * r.side,
       y = r.center + 4.33;
-    if (r.id === 'classroom' || r.id === 'lab' || r.id === 'music') {
+    if (r.use === 'classroom' || r.use === 'lab' || r.use === 'music') {
       box(x, y, 2, 5.08, 0.085, 1.82, oak);
       box(x, y - 0.063, 1.13, 5.12, 0.17, 0.085, honey);
       const chalk = painted(1400, 480, (c, w, h) => {
@@ -161,18 +222,18 @@ export function furnish(plan, kit) {
         c.fillRect(0, 0, w, h);
         c.fillStyle = '#f4efd3';
         c.font = '52px serif';
-        if (r.id === 'music') {
+        if (r.use === 'music') {
           for (let row = 0; row < 2; row++) {
             for (let i = 0; i < 5; i++) c.fillRect(60, 98 + row * 195 + i * 24, 1270, 2);
             for (let i = 0; i < 12; i++) c.fillText('♩', 95 + i * 104, 180 + row * 195 - 24 * (i % 3));
           }
         } else {
-          c.fillText(r.id === 'lab' ? '折 射　 Refraction' : '幾 何　 Geometry', 74, 98);
+          c.fillText(r.use === 'lab' ? '折 射　 Refraction' : '幾 何　 Geometry', 74, 98);
           c.font = 'italic 58px Georgia';
-          c.fillText(r.id === 'lab' ? 'n₁ sin θ₁ = n₂ sin θ₂' : 'a² + b² = c²', 106, 267);
+          c.fillText(r.use === 'lab' ? 'n₁ sin θ₁ = n₂ sin θ₂' : 'a² + b² = c²', 106, 267);
           c.strokeStyle = '#efe8b5';
           c.lineWidth = 5;
-          if (r.id === 'lab') {
+          if (r.use === 'lab') {
             c.fillRect(770, 240, 560, 4);
             c.setLineDash([16, 14]);
             c.fillRect(1048, 51, 3, 361);

@@ -22,7 +22,15 @@ export type SceneApi = {
   heightAt(x: number, z: number): number;
   setEye(eye: [number, number, number], at: [number, number, number], fov?: number): void;
   makeStudent(kind: StudentKind): SceneStudent;
-  drawInside(floor: Floor, x: number, y: number, heading: number, pitch: number): void;
+  drawInside(
+    floor: Floor,
+    x: number,
+    y: number,
+    heading: number,
+    pitch: number,
+    student: SceneStudent,
+    dt: number,
+  ): void;
   tick(dt: number): void;
 };
 

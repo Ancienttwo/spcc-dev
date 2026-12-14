@@ -1,7 +1,18 @@
 import { useRef } from "react";
 import { Credits, Destinations, Icon, Panel, useLanguage } from "./Campus";
 import { siteCopy } from "./site";
-import { type Floor, LENGTH, plans } from "./walk/interior";
+import {
+  bridgeAt,
+  bridges,
+  buildings,
+  type Floor,
+  hasGym,
+  LENGTH,
+  layoutAt,
+  levelName,
+  SPORTS,
+  type Wing,
+} from "./walk/interior";
 import { useWalk } from "./walk/useWalk";
 import { WALK_COPY } from "./walk/walkCopy";
 
@@ -25,18 +36,65 @@ function Controls({ en }: { en: boolean }) {
   );
 }
 
-function FloorGuide({ floor, current, en }: { floor: Floor; current: string; en: boolean }) {
-  const layout = plans[floor];
-  const stairs = floor === 3 ? "↓ 2/F" : "↑ 3/F";
-  const exit = floor === 3 ? (en ? "Front gate" : "正門") : en ? "Courtyard" : "庭院";
+function FloorGuide({
+  floor,
+  wing,
+  current,
+  en,
+}: {
+  floor: Floor;
+  wing: Wing;
+  current: string;
+  en: boolean;
+}) {
+  const layout = layoutAt(wing, floor),
+    b = buildings[wing];
+  const stairs = [
+    floor < b.max ? `↑ ${levelName(floor + 1)}` : "",
+    floor > b.min ? `↓ ${levelName(floor - 1)}` : "",
+  ].join("  ");
+  const exit =
+    wing === "east"
+      ? ""
+      : floor === 3
+        ? en
+          ? "Front gate"
+          : "正門"
+        : floor === 2
+          ? en
+            ? "Courtyard"
+            : "庭院"
+          : "";
+  const link = bridgeAt(wing, floor);
+  const directions = [
+    hasGym(wing, floor) ? (en ? "← Sports hall" : "← 體育館") : "",
+    link
+      ? wing === "main"
+        ? en
+          ? "East Wing →"
+          : "東翼 →"
+        : en
+          ? "← Main block"
+          : "← 主樓"
+      : "",
+  ]
+    .filter(Boolean)
+    .join("　");
   return (
     <section className="floor-guide">
       <h3>
-        {en ? "Main block" : "主樓"} · {floor}/F
+        {en ? b.en : b.zh} · {levelName(floor)}
       </h3>
       <div className="floor-plan">
-        <span className="stair-end">
-          {en ? "Stairs" : "樓梯"} {stairs}
+        <span
+          className="stair-end"
+          aria-current={
+            ["stairs", "landing", "bridge", "sports", "sports-link"].includes(current)
+              ? "location"
+              : undefined
+          }
+        >
+          {en ? "Stairs" : "樓梯"} {stairs}　{directions}
         </span>
         {layout.rooms.map((room) => (
           <span
@@ -53,8 +111,38 @@ function FloorGuide({ floor, current, en }: { floor: Floor; current: string; en:
         >
           {en ? "Hall" : "走廊"}
         </span>
-        <span className="exit-end">{exit}</span>
+        {exit && <span className="exit-end">{exit}</span>}
       </div>
+      {bridges.map((b) => (
+        <p key={b.main}>
+          {en ? "Main" : "主樓"} {levelName(b.main)} ↔ {en ? "East Wing" : "東翼"}{" "}
+          {levelName(b.east)}
+        </p>
+      ))}
+      <p>
+        {en ? "Sports hall" : "體育館"} · {en ? "Main" : "主樓"} {levelName(SPORTS)}
+        <br />
+        {en ? "Fitness & table tennis" : "健身、乒乓球"} · {en ? "East Wing" : "東翼"} G/F
+      </p>
+      <details>
+        <summary>{en ? "All floors" : "各層房間"}</summary>
+        {(["main", "east"] as const).map((key) => (
+          <section key={key}>
+            <h3>{en ? buildings[key].en : buildings[key].zh}</h3>
+            {Array.from(
+              { length: buildings[key].max - buildings[key].min + 1 },
+              (_, i) => buildings[key].max - i,
+            ).map((n) => (
+              <p key={n}>
+                <b>{levelName(n)}</b>　
+                {layoutAt(key, n)
+                  .rooms.map((r) => (en ? r.en : r.zh))
+                  .join(en ? " · " : "、")}
+              </p>
+            ))}
+          </section>
+        ))}
+      </details>
       <h3>{en ? "Outside" : "戶外地點"}</h3>
     </section>
   );
@@ -63,7 +151,8 @@ function FloorGuide({ floor, current, en }: { floor: Floor; current: string; en:
 export function WalkPage() {
   const canvas = useRef<HTMLCanvasElement>(null);
   const { lang, en } = useLanguage();
-  const { stage, spots, start, teleport, current, place, takePassage } = useWalk(canvas);
+  const { stage, spots, start, teleport, current, place, takePassage, turnAround } =
+    useWalk(canvas);
   const home = <a href={en ? "/?lang=en" : "/"}>{en ? "Back to home" : "返回首頁"}</a>;
   return (
     <main className="walk" lang={lang}>
@@ -102,9 +191,10 @@ export function WalkPage() {
                 <Icon name="pin" />
                 <div>
                   <strong>{en ? current.en : current.zh}</strong>
-                  {place?.floor ? (
+                  {place && place.floor !== null ? (
                     <small>
-                      {place.floor}/F · {en ? "Imagined interior" : "想像重建"}
+                      {en ? buildings[place.wing].en : buildings[place.wing].zh}{" "}
+                      {levelName(place.floor)} · {en ? "Imagined interior" : "想像重建"}
                     </small>
                   ) : (
                     <small>
@@ -115,7 +205,9 @@ export function WalkPage() {
                 </div>
               </div>
               <Destinations spots={spots} current={current.id} onGo={teleport} en={en}>
-                {place?.floor && <FloorGuide floor={place.floor} en={en} current={current.id} />}
+                {place && place.floor !== null && (
+                  <FloorGuide wing={place.wing} floor={place.floor} en={en} current={current.id} />
+                )}
               </Destinations>
               <Panel
                 label={en ? "Walk menu" : "漫遊選單"}
@@ -132,6 +224,29 @@ export function WalkPage() {
                 {en ? place.passage.en : place.passage.zh}
                 <Icon name="next" />
               </button>
+            )}
+            <div className="thumb-pad" aria-hidden="true">
+              <i />
+            </div>
+            {place && place.floor !== null && (
+              <button
+                type="button"
+                className="turn-back"
+                aria-label={en ? "Turn around" : "向後轉"}
+                onClick={turnAround}
+              >
+                ↶ <span>180°</span>
+              </button>
+            )}
+            {current.id === "stairs" && (
+              <div className="walk-route">
+                {en ? "Cross the landing and turn back" : "在平台橫過扶手，再折返"}
+              </div>
+            )}
+            {current.id === "landing" && (
+              <div className="walk-route">
+                {en ? "Facing stairs · Left up / Right down" : "面向樓梯　左上 · 右下"}
+              </div>
             )}
             <Controls en={en} />
           </>

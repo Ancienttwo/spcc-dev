@@ -1,8 +1,17 @@
 import { describe, expect, it } from "vitest";
 import { type Location, Walk } from "../src/walk/controller";
 import { WalkGrid } from "../src/walk/grid";
-import { HALF_HALL, plans } from "../src/walk/interior";
-import { RUN_SPEED, WALK_SPEED } from "../src/walk/move";
+import {
+  buildings,
+  EAST_X,
+  HALF_HALL,
+  indoorOpen,
+  insideHeight,
+  LANDING,
+  layoutAt,
+  roomAt,
+} from "../src/walk/interior";
+import { RUN_SPEED, slide, WALK_SPEED } from "../src/walk/move";
 import type { SceneApi, SceneStudent } from "../src/walk/sceneApi";
 
 /** a 40 m x 40 m grid at 0.5 m, open everywhere, with one spot near the south edge facing north */
@@ -160,45 +169,104 @@ describe("The imagined main block", () => {
     const walk = new Walk(scene, grid, "girl", (place) => places.push(place));
     walk.teleport("front_gate");
     walk.takePassage();
-    const go = (frames: number, right = 0) => {
-      for (let i = 0; i < frames; i++)
-        walk.update(1 / 30, { forward: right ? 0 : 1, right, run: true });
-      for (let i = 0; i < 20; i++) walk.update(1 / 30, STILL);
+    const current = () => places.at(-1) as Location;
+    const heights: number[] = [];
+    scene.drawInside = (level, X, Y) => {
+      heights.push(insideHeight(level, { X, Y }));
     };
-    return { walk, go, current: () => places.at(-1) };
+    function go(X: number, Y: number) {
+      const dx = X - walk.pos.X,
+        dy = Y - walk.pos.Y;
+      walk.orbit.heading = Math.atan2(dx, dy);
+      const frames = Math.round((Math.hypot(dx, dy) * 30) / WALK_SPEED);
+      for (let i = 0; i < frames; i++) walk.update(1 / 30, WALK);
+      for (let i = 0; i < 21; i++) walk.update(1 / 30, STILL);
+      expect(
+        Math.hypot(X - walk.pos.X, Y - walk.pos.Y),
+        JSON.stringify({ X, Y, at: walk.pos }),
+      ).toBeLessThan(0.08);
+    }
+    function climb(dir: number) {
+      const x = buildings[current().wing].x;
+      const before = current().floor as number;
+      go(x - dir, 20);
+      go(x - dir, LANDING + 1.2);
+      expect(current().passage).toBeNull();
+      go(x + dir, LANDING + 1.2);
+      go(x + dir, 20);
+      expect(current().floor).toBe(before + dir);
+    }
+    return { walk, go, climb, current, heights };
   }
 
-  it("walks from the front gate via both landings to the courtyard and back", () => {
-    const { walk, go, current } = enter();
-    expect(current()?.floor).toBe(3);
-    for (const destination of [2, "courtyard", 2, 3, "front_gate"]) {
-      if (current()?.floor !== null) go(160);
-      expect(current()?.passage?.destination).toBe(destination);
+  it("walks from the front gate via both flights to the courtyard and back", () => {
+    const { walk, go, climb, current } = enter();
+    expect(current().floor).toBe(3);
+    for (const direction of [-1, 1]) {
+      go(0, 20);
+      climb(direction);
+      go(0, 20);
+      go(0, 1.55);
+      expect(current().passage?.destination).toBe(direction === -1 ? "courtyard" : "front_gate");
       walk.takePassage();
+      expect(current().floor).toBeNull();
+      if (direction === -1) walk.takePassage();
     }
     expect(current()).toMatchObject({ floor: null, outside: "front_gate" });
     expect(walk.pos).toEqual({ X: 18, Y: -12 });
   });
 
-  it("can enter every room from its corridor, but cannot walk through walls or furniture", () => {
-    for (const floor of [3, 2] as const) {
-      const plan = plans[floor];
-      for (const room of plan.rooms) {
-        const { walk, go, current } = enter();
-        if (floor === 2) {
-          go(160);
-          walk.takePassage();
-        }
-        walk.orbit.heading = 0;
-        walk.pos = { X: 0, Y: room.center };
-        go(45, room.side);
-        expect(current()?.room?.id).toBe(room.id);
-        expect(plan.walkable(walk.pos.X, walk.pos.Y)).toBe(true);
-        go(Math.round((Math.abs(walk.pos.X) * 30) / RUN_SPEED), -room.side);
-        expect(Math.abs(walk.pos.X)).toBeLessThan(HALF_HALL);
+  it("crosses both bridges in both directions, visits the sports hall and climbs every storey without a height jump", () => {
+    const { go, current, heights, climb } = enter();
+    go(0, 20);
+    for (const wing of ["main", "east"] as const) {
+      const { min, max, x } = buildings[wing];
+      if (wing === "east") go(x, 20);
+      expect(current().wing).toBe(wing);
+      const start = current().floor as number;
+      for (const target of [min, max, start]) {
+        while (current().floor !== target) climb(Math.sign(target - (current().floor as number)));
+        expect(indoorOpen(target, x - 1, 23)).toBe(target !== max);
+        expect(indoorOpen(target, x + 1, 23)).toBe(target !== min);
+        expect(indoorOpen(target, x, 23)).toBe(false);
       }
-      for (const b of [...plan.walls, ...plan.furniture])
-        expect(plan.walkable(b.x, b.y)).toBe(false);
+      go(x, 20);
+    }
+    go(0, 20);
+    expect(current().floor).toBe(3);
+    climb(-1);
+    go(EAST_X, 20);
+    expect(current()).toMatchObject({ wing: "east", floor: 4 });
+    go(0, 20);
+    go(-17.7, 20);
+    go(-17.7, 17);
+    go(-34, 17);
+    expect(current().room?.id).toBe("sports");
+    expect(
+      Math.max(...heights.slice(1).map((v, i) => Math.abs(v - (heights[i] as number)))),
+    ).toBeLessThan(0.03);
+  });
+
+  it("can enter every room from its corridor, but cannot walk through walls or furniture", () => {
+    for (const wing of ["main", "east"] as const) {
+      const b = buildings[wing];
+      for (let floor = b.min; floor <= b.max; floor++) {
+        const plan = layoutAt(wing, floor);
+        for (const room of plan.rooms) {
+          let pos = { X: b.x, Y: room.center };
+          const grid = { walkable: (x: number, y: number) => indoorOpen(floor, x, y) };
+          for (let i = 0; i < 45; i++) pos = slide(grid, pos, 0.12 * room.side, 0);
+          expect(roomAt(floor, pos).id).toBe(room.id);
+          expect(grid.walkable(pos.X, pos.Y)).toBe(true);
+          while (Math.abs(pos.X - b.x) > HALF_HALL) {
+            const next = slide(grid, pos, -0.12 * room.side, 0);
+            expect(next).not.toEqual(pos);
+            pos = next;
+          }
+        }
+        for (const block of [...plan.walls, ...plan.furniture])
+          expect(indoorOpen(floor, block.x + b.x, block.y)).toBe(false);
+      }
     }
   });
 });
