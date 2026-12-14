@@ -2,11 +2,11 @@
 
 The two students, the principal and two parents for the walk. None of them carries the school's name or crest.
 
-| Folder      | What it holds |
-| ----------- | ------------- |
-| `source/`   | The textured meshes as Tripo made them from drawn references, one per person, no skeleton. The principal's is the cleaned one, with the brooch taken off. |
+| Folder      | What it holds                                                                                                                                                            |
+| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `source/`   | The textured meshes as Tripo made them from drawn references, one per person, no skeleton. The principal's is the cleaned one, with the brooch taken off.                |
 | `rigged/`   | What the walk loads: each source mesh rigged by `tools/characters/rig_student.py` (19 bones, `idle`, `walk` and `run` from `tools/characters/gait.py`, 2048 px texture). |
-| `rig_test/` | A rig comparison on the mother only, not used by the walk yet. |
+| `rig_test/` | A rig comparison on the mother only, not used by the walk yet.                                                                                                           |
 
 `rig_test/` holds three ways of rigging the same body:
 
