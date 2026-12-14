@@ -133,20 +133,20 @@ float openAt(vec2 xz) {
 
 // The shadow of someone walking: a body's width, lying away from the sun as long as the hour makes it, with the
 // clean edge a painted shadow has.
-float walkerShade(vec2 xz) {
-  if (uWalker.w <= 0.0) return 1.0;
-  vec2 d = xz - uWalker.xy;
+float walkerShade(vec2 xz, vec4 person) {
+  if (person.w <= 0.0) return 1.0;
+  vec2 d = xz - person.xy;
   vec2 away = -normalize(uSunDir.xz + vec2(1e-5));
-  float along = clamp(dot(d, away), 0.0, uWalker.w);
+  float along = clamp(dot(d, away), 0.0, person.w);
   float r = length(d - away * along);
   // (narrower towards the head)
-  float wide = mix(0.36, 0.2, along / uWalker.w);
-  return 1.0 - uWalker.z * (1.0 - smoothstep(wide, wide + 0.1, r));
+  float wide = mix(0.36, 0.2, along / person.w);
+  return 1.0 - person.z * (1.0 - smoothstep(wide, wide + 0.1, r));
 }
 
 // What the ground gets of the sun: the open sky, less anyone's shadow.
 float cloudAt(vec2 xz) {
-  return openAt(xz) * walkerShade(xz);
+  return openAt(xz) * walkerShade(xz, uWalker);
 }
 
 // Distance haze, warmer towards the sun.

@@ -12,7 +12,7 @@ export default defineConfig({
     tailwindcss(),
   ],
   test: {
-    include: ["tests/**/*.test.{ts,tsx}"],
+    include: ["tests/**/*.test.{ts,tsx,js}"],
     environment: "node",
   },
 });

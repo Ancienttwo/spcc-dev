@@ -298,10 +298,12 @@ in vec3 vRand;
 uniform sampler2D tLeaf;
 void main() {
   vec3 N = normalize(vBall);
+#ifndef SOLID_CANOPY
   // not a solid: a shell of leaves, cut from the same sprays, that you see into
   vec3 w = abs(N);
   vec2 uv = w.y > max(w.x, w.z) ? N.xz : w.x > w.z ? N.zy : N.xy;
   if (texture(tLeaf, uv * 2.3 + vRand.y * 7.0).g < 0.4) discard;
+#endif
   if (!gl_FrontFacing) N = -N;
   float n = texture(tNoise, vWorld.xz * 0.9 + vWorld.y * 0.37).r;
   // lit as the sprays on it are, a tone deeper: it is the inside of the crown

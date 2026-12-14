@@ -23,7 +23,17 @@ bun run check    # lint + typecheck + tests + build
 
 `/walk` reads its terrain, buildings and trees from `public/scene/`, which is generated and never committed.
 Build it with the pipeline in [`tools/`](tools/README.md) (Lands Department sheets → about 7 MB of served files);
-without it the page shows its loading text.
+without it the walk shows a retry button and a link home. The entry page uses a baked WebP view of
+the reconstructed portico so it can open without loading Three.js or the packed scene.
+
+Start at the front gate with `/walk`, or choose any of the seven places listed in `data/walk/grid.json`.
+For example, `/walk?lang=en&spot=courtyard` starts in the courtyard in English. The map menu switches
+places during the walk. Use WASD or the arrow keys to move, Shift to run and Q/E or dragging to turn.
+On touchscreens, slide on the left to move and drag on the right to look around.
+
+Use `?quality=low` for a lighter render or `?capture=1` to preserve the drawing buffer for a capture.
+At medium quality the front gate uses a warm afternoon light. Brickwork, windows and the doors are
+an artistic interpretation. The source data and school disclaimer still apply.
 
 ## 目錄 / Layout
 

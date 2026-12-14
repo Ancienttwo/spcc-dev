@@ -68,7 +68,11 @@ export class Walk {
     const s = this.grid.spot(id);
     this.pos = { X: s.at[0], Y: s.at[1] };
     this.facing = headingOf({ X: s.face[0], Y: s.face[1] });
-    this.orbit.heading = this.facing;
+    this.velocity = { X: 0, Y: 0 };
+    this.orbit.pitch = 0.28;
+    this.orbit.arrival = id === "front_gate" ? 1 : 0;
+    this.orbit.heading = this.facing + this.orbit.arrival * 0.17;
+    this.facing = this.orbit.heading;
   }
 
   /** one frame: read the player (or the move given), walk, pose, place the camera, draw */
@@ -78,7 +82,11 @@ export class Walk {
       this.orbit.heading += turn.heading;
       this.orbit.pitch = clampPitch(this.orbit.pitch + turn.pitch);
     }
-    this.walk(dt, ask ?? this.input?.read() ?? STILL);
+    const movement = ask ?? this.input?.read() ?? STILL;
+    const active = movement.forward || movement.right || turn?.heading || turn?.pitch;
+    const amount = this.orbit.arrival;
+    if (amount && (active || amount < 1)) this.orbit.arrival = Math.max(0, amount - dt);
+    this.walk(dt, movement);
     this.draw(dt);
   }
 
@@ -114,7 +122,8 @@ export class Walk {
     const h = this.ground(this.pos.X, this.pos.Y);
     this.student.place(this.pos.X, h, toThreeZ(this.pos.Y), this.facing);
     this.student.pose(this.phase, this.amount, this.run);
-    const { eye, target } = followView({ ...this.pos, h }, this.orbit, this.ground);
+    const aspect = globalThis.innerHeight ? globalThis.innerWidth / globalThis.innerHeight : 1;
+    const { eye, target } = followView({ ...this.pos, h }, this.orbit, this.ground, aspect);
     this.scene.setEye(
       [eye.X, eye.h, toThreeZ(eye.Y)],
       [target.X, target.h, toThreeZ(target.Y)],
