@@ -14,7 +14,7 @@ The two students, the principal and two parents for the walk. None of them carri
 - `spcc_mother_m2m_walk_jog.glb`: the Mesh2Motion human skeleton (66 bones) with its CC0 `idle`, `walk` and `jog` clips.
 - `spcc_mother_m2m_female.glb`: the same skeleton with the CC0 female walk and run clips.
 
-To build `rigged/` again, run `tools/characters/rig_m2m.py` once per person with the height, skirt and clips
+To build `rigged/` again, run `tools/characters/rig_m2m.py` once per person with `--role`, height, skirt and clips
 in the People table of `tools/README.md`.
 
 ## Before the repo goes public

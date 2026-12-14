@@ -61,7 +61,9 @@ The two students, the principal and two parents are Tripo models made from drawn
 crest or name on them), then rigged in Blender by `tools/characters/rig_m2m.py` on the Mesh2Motion human
 skeleton (66 bones, CC0, in `vendor/mesh2motion`). The skeleton is fitted to each body, weights come from bone
 distance, and Mesh2Motion's clips are copied on: `idle-a` for everyone, `walk-female` and `run-female` for the
-girl, the principal and the mother, `walk-formal` and `run-female` for the boy and the father. The rig fits the knees and
+girl, the principal and the mother, `walk-formal` and `run-female` for the boy and the father. Use the Person column for `--role`.
+Each idle holds its own stance and hand positions while the spine and head follow the small movements
+of the source clip. The rig fits the knees and
 ankles from the lower leg, subdivides long edges around the knee and softens the highest steps. For a skirt,
 choose a cut just below its hem. The mesh below that cut identifies the legs by connectivity. Four extra
 bones on the pelvis move the skirt panels around the knees and trailing calves. These are baked into each
@@ -76,7 +78,7 @@ in step while one turns into the other.
 ```sh
 # Blender 5.3 as a Python module (pip install bpy==5.3.0); one run per person
 python -I tools/characters/rig_m2m.py -- assets/people/source/spcc_girl_tripo.glb data/build/scene/people/spcc_girl.glb \
-  1.60 0.25 vendor/mesh2motion/human --clips=idle-a,walk-female,run-female
+  1.60 0.25 vendor/mesh2motion/human --role=girl --clips=idle-a,walk-female,run-female
 ```
 
 | Person    | Height | Skirt from | Clips (idle, walk, run)         | Strides (walk, run) |
