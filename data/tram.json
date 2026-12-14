@@ -2,7 +2,7 @@
   { "id": "peak", "zh": "山頂", "en": "The Peak", "X": -823, "Y": -496 },
   { "id": "barker", "zh": "白加道", "en": "Barker Road", "X": -644, "Y": -512 },
   { "id": "may", "zh": "梅道", "en": "May Road", "X": -210, "Y": -249 },
-  { "id": "macdonnell", "zh": "麥當勞道", "en": "MacDonnell Road", "X": -86, "Y": -46, "access": "back_gate" },
-  { "id": "kennedy", "zh": "堅尼地道", "en": "Kennedy Road", "X": 14, "Y": 105, "access": "tram_side" },
+  { "id": "macdonnell", "zh": "麥當勞道", "en": "MacDonnell Road", "X": -86, "Y": -46, "access": "macdonnell_station" },
+  { "id": "kennedy", "zh": "堅尼地道", "en": "Kennedy Road", "X": 14, "Y": 105, "access": "kennedy_station" },
   { "id": "garden", "zh": "花園道", "en": "Garden Road", "X": 128, "Y": 235 }
 ]

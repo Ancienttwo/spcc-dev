@@ -113,7 +113,18 @@ def build(scene, walk_dir):
     spots = json.load(open(os.path.join(walk_dir, 'spots.json')))
     tram = json.load(open(os.path.join(scene, 'tram.json')))
     trees = json.load(open(os.path.join(scene, 'params_trees.json')))['trees']
-    x0, x1, y0, y1 = bounds(zones)
+    streets = json.load(open(os.path.join(walk_dir, 'streets.json')))
+    stations = json.load(open(os.path.join(walk_dir, '../tram.json')))
+    decks = []
+    for street in streets:
+        line = [p[:2] for p in street['line']]
+        decks.append(dict(line=line, half_width=street['width']/2-.25))
+        for key, end, neighbour in [('stationStart',0,1), ('stationEnd',-1,-2)]:
+            if key not in street: continue
+            stop = next(st for st in stations if st['id']==street[key])
+            face = [round(b-a, 3) for a,b in zip(line[end],line[neighbour])]
+            spots['spots'].append(dict(id=stop['access'],zh=stop['zh']+'站',en=stop['en']+' station',at=line[end],face=face))
+    x0, x1, y0, y1 = bounds(dict(areas=zones['areas'], paths=zones['paths']+decks))
     cols, rows = int((x1 - x0) / STEP) + 1, int((y1 - y0) / STEP) + 1
     X, Y = np.meshgrid(x0 + np.arange(cols) * STEP, y1 - np.arange(rows) * STEP)
     zone = np.zeros(X.shape, bool)
@@ -125,9 +136,18 @@ def build(scene, walk_dir):
     for p in zones['paths']:  # a path with steps may be steeper than open ground, along its own width only
         if 'max_slope' in p: slope_ok |= near_line(p['line'], X, Y, p['half_width']) & (slope <= p['max_slope'])
     ok = zone & slope_ok & (cls != 7) & (cls != 6)
-    bridge = np.zeros(X.shape, bool)
-    for b in zones.get('bridges', []): bridge |= inside(b['poly'], X, Y)
-    ok &= ~(tram_mask(tram, h, X0, Y1, X, Y) & ~bridge) & ~trunk_mask(trees, X, Y, (x0, x1, y0, y1))
+    ok &= ~tram_mask(tram, h, X0, Y1, X, Y)
+    # A built deck has its own surface, including the crossing above the railway.
+    deck_cells = np.zeros_like(ok)
+    for deck in decks:
+        deck_cells |= near_line(deck['line'], X, Y, deck['half_width'])
+    # Keep the fenced edge of the elevated path separate from the ground below it.
+    gate = next(s['at'] for s in spots['spots'] if s['id']=='back_gate')
+    fenced = next(street for street in streets if street['name']=='Tramway Path')
+    railing = near_line([p[:2] for p in fenced['line']], X, Y, fenced['width']/2+.6)
+    ok &= ~railing | (np.hypot(X-gate[0],Y-gate[1]) < 2.8)
+    ok |= deck_cells
+    ok &= ~trunk_mask(trees, X, Y, (x0, x1, y0, y1))
     walk = np.zeros_like(ok)
     for s in spots['spots']:
         rc = cell_of(x0, y1, *s['at'])

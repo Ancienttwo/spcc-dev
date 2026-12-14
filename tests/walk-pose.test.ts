@@ -288,7 +288,7 @@ describe("The Peak Tram", () => {
     );
     const places: Location[] = [];
     const walk = new Walk(scene, grid, "boy", (p) => places.push(p));
-    walk.teleport("tram_side");
+    walk.teleport("kennedy_station");
     let progress = 0;
     scene.setTram = (frame) => {
       progress = frame.progress;

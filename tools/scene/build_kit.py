@@ -103,6 +103,24 @@ for a,b,c,w in zip(x,y,z,offset):
     radius=np.hypot(*np.ogrid[-8:9,-8:9])-w
     np.minimum(patch,c-.22 + np.maximum(radius-2.7,0)*.63,out=patch,where=radius<6.3)
     gc[j-8:j+9,i-8:i+9][radius<3.5] = 5
+widths = 4.6 + offset
+for k in indices: widths[k-10:k+11] = 6.6
+corridors = [(P, widths)]
+streets = json.load(open(os.path.join(os.path.dirname(__file__), '../../data/walk/streets.json')))
+for street in streets:
+    samples = []
+    line = street['line']
+    for a,b in zip(line,line[1:]):
+        samples.extend(np.linspace(a,b,math.ceil(math.dist(a,b)/1.5),endpoint=False))
+    path = np.array(samples+[line[-1]])[:,[0,2,1]]
+    path[:,2] *= -1
+    corridors.append((path,np.full(len(path),street['width']/2+.65)))
+    for a,c,b in path:
+        i,j = round(EC+a-GRID['E0']),round(GRID['N1']-NC+b)
+        patch = h[j-3:j+4,i-3:i+4]
+        cover = np.hypot(*np.ogrid[-3:4,-3:4]) <= street['width']/2+.65
+        np.minimum(patch,c+H0-.15,out=patch,where=cover)
+        gc[j-3:j+4,i-3:i+4][cover] = 5
 gc.tofile(os.path.join(OUT, 'gc.u8'))
 (h - H0).astype('<f4').tofile(os.path.join(OUT, 'height.f32'))
 
@@ -148,10 +166,12 @@ for m in inv:
             if 'glass_new' in efac: school_prims.append(('m_glass_blue', (0.30, 0.40, 0.46), *efac['glass_new']))
             continue
         lo, hi = g.min((0,1)), g.max((0,1))
-        if ((P > lo-10) & (P < hi+10)).all(1).any():
-            g, n = rail_cut.clear(g, n, P, offset, indices)
-            if not len(g): continue
-            up = n[:,1] > .3
+        for path, clearance in corridors:
+            if ((path > lo-10) & (path < hi+10)).all(1).any():
+                g, n = rail_cut.clear(g, n, path, clearance)
+                if not len(g): break
+        if not len(g): continue
+        up = n[:,1] > .3
         if m['cat'].startswith('INFRA'):
             acc['infra'][0].append(g.reshape(-1, 3)); acc['infra'][1].append(np.repeat(n, 3, 0)); continue
         k = 'wall%d' % (zlib.crc32(m['id'].encode()) % 3)  # stable across runs, unlike hash()
@@ -203,6 +223,7 @@ for k in order:
     sp, H, R = ('camphor', 11 + 6 * rng.random(), 6 + 3 * rng.random()) if r < 0.45 else ('huai', 8 + 4 * rng.random(), 3.5 + 1.5 * rng.random()) if r < 0.85 else ('guihua', 4 + 2 * rng.random(), 2.2)
     if np.min(np.hypot(TX - (E - EC), TY - (N - NC)) - offset) < R + 5.0: continue  # keep the tram corridor clear
     if -18 - R < E - EC < 5 + R and -8 - R < N - NC < 14 + R: continue  # the 1927 courtyard stays open (preview choice, not surveyed)
+    if any(np.min(np.hypot(path[:,0]-(E-EC),path[:,2]+(N-NC))) < R+2 for path,_ in corridors[1:]): continue
     trees.append({'species': sp, 'site': [round(E - EC, 1), round(N - NC, 1)], 'size': {'H': round(H, 1), 'R': round(R, 1)}})
 json.dump({'trees': trees}, open(os.path.join(OUT, 'params_trees.json'), 'w'))
 json.dump([{'file': 'glb/%s.glb' % n, 't': [0, 0, 0], 'name': n} for n in ('spcc_school', 'spcc_city_near', 'spcc_city_far', 'spcc_infra', 'spcc_tram')], open(os.path.join(OUT, 'buildings.json'), 'w'), indent=1)
