@@ -262,6 +262,28 @@ for k in order:
     if abs(E-EC-house['x']) < house['width']/2+R and abs(N-NC-house['y']) < house['depth']/2+R: continue
     if abs(E-EC-play['x']-8)<8+R and play['y']-6-R<N-NC<play['y']+play['levels']*play['spacing']+R: continue
     trees.append({'species': sp, 'site': [round(E - EC, 1), round(N - NC, 1)], 'size': {'H': round(H, 1), 'R': round(R, 1)}})
+
+# Fill the aviary valley from below the walkway. Match the existing instanced
+# trees and keep crowns outside the deck and its swept camera corridor.
+canopy = next(path for path in park['paths'] if path['name']=='Canopy walk')
+grove = np.random.default_rng(258)
+for a,b in zip(canopy['line'],canopy['line'][1:]):
+    if a[2]!=b[2]: continue
+    along = np.subtract(b[:2],a[:2])
+    normal = np.array([-along[1],along[0]]) / np.linalg.norm(along)
+    for side in (-1,1):
+        for fraction in (.2,.72):
+            tx,ty = np.round(a[:2] + along*(fraction+grove.uniform(-.12,.12)) +
+                             normal*side*grove.uniform(6.4,10.4),1)
+            ground = hat(EC+tx,NC+ty)-H0
+            H = min(15.,a[2]-ground+grove.uniform(2.4,6.3))
+            if H<5: continue
+            R = min(4.8,H*.35)
+            if any(np.min(np.hypot(path[:,0]-tx,path[:,2]+ty)) < R+3 for path,_ in corridors): continue
+            if any(math.dist(t['site'],(tx,ty))<3.6 for t in trees): continue
+            trees.append(dict(species='huai' if H>8 else 'guihua',
+                              site=[float(tx),float(ty)], size=dict(H=round(H,1),R=round(R,1))))
+
 json.dump({'trees': trees}, open(os.path.join(OUT, 'params_trees.json'), 'w'))
 json.dump([{'file': 'glb/%s.glb' % n, 't': [0, 0, 0], 'name': n} for n in ('spcc_school', 'spcc_city_near', 'spcc_city_far', 'spcc_infra', 'spcc_tram')], open(os.path.join(OUT, 'buildings.json'), 'w'), indent=1)
 print('trees', len(trees), {s: sum(t['species'] == s for t in trees) for s in ('camphor', 'huai', 'guihua')})
