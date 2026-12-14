@@ -27,3 +27,6 @@ The local depth map follows the viewer in steps, while the baked terrain shade c
 `src/walk/interior.ts` when a player first visits a floor. `scene/schoolStairs.js` builds the stairs
 and bridges, and `scene/sportsHall.js` builds the west court. Indoors the existing student
 moves into the room scene and the same renderer draws directly to the multisampled canvas.
+
+`scene/peakTram.js` builds the moving carriage, paired rails, sleepers and signs from the
+packed centreline. The generated tram GLB contains only the track bed.

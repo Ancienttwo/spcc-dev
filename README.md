@@ -40,6 +40,13 @@ corridor. Take the left flight up or the right flight down, cross the landing an
 The map lists the imagined rooms. Two covered walks link Main 3/F to East 5/F and Main 2/F to
 East 4/F. Walk west from Main 2/F to the sports hall. The sports equipment is scenery.
 
+從地圖選「後門」或「纜車旁」，按 F 或點按鈕乘車。途中可切換車外及車頭視角，到站自動下車。
+這段體驗路線和停靠點為遊戲設計。
+
+Choose Back gate or By the tram on the map. Press F or tap to board, and again to switch camera.
+This is a short fictional shuttle beside the campus. It stops automatically after 12 seconds.
+Rebuild the scene kit and pack it again when upgrading from the static tram.
+
 Use `?quality=low` for a lighter render or `?capture=1` to preserve the drawing buffer for a capture.
 At medium quality the front gate uses a warm afternoon light. Brickwork, windows and the doors are
 an artistic interpretation. The source data and school disclaimer still apply.

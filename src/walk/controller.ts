@@ -30,6 +30,8 @@ import {
 } from "./move.ts";
 import { type SceneApi, type SceneStudent, type StudentKind, toThreeZ } from "./sceneApi.ts";
 
+import { Tram, type TramStatus } from "./tram.ts";
+
 const TURN_RATE = 10; // how fast the student turns to face where they walk
 const ACCEL = 9; // how fast the speed closes on what the player asks for, per second
 const BLEND = 14; // how fast the pose follows the speed, per second
@@ -54,9 +56,11 @@ export type Location = {
   room: Place | null;
   passage: Passage | null;
   outside: string;
+  tram: TramStatus | null;
 };
 
 export class Walk {
+  private readonly tram = new Tram();
   private floor: Floor | null = null;
   private outside = "";
   private location?: Location;
@@ -90,10 +94,12 @@ export class Walk {
 
   private report() {
     const room = this.floor !== null ? roomAt(this.floor, this.pos) : null;
+    const tram = this.floor === null ? this.tram.report(this.pos) : null;
     const passage = passageAt(this.floor, this.pos);
     if (
       this.location?.room === room &&
       this.location.floor === this.floor &&
+      this.location.tram === tram &&
       this.location.passage === passage &&
       this.location.outside === this.outside
     )
@@ -104,6 +110,7 @@ export class Walk {
       passage,
       floor: this.floor,
       outside: this.outside,
+      tram,
     };
     this.onLocation?.(this.location);
   }
@@ -116,6 +123,12 @@ export class Walk {
   }
 
   takePassage() {
+    if (this.location?.tram) {
+      this.tram.action();
+      if (this.tram.riding) this.student.hide();
+      this.report();
+      return;
+    }
     const door = this.location?.passage;
     if (!door) return;
     if (typeof door.destination === "string") {
@@ -135,6 +148,7 @@ export class Walk {
 
   teleport(id: string) {
     const s = this.grid.spot(id);
+    this.tram.arriveAt(id);
     this.floor = null;
     this.outside = id;
     this.pos = { X: s.at[0], Y: s.at[1] };
@@ -150,6 +164,14 @@ export class Walk {
   /** one frame: read the player (or the move given), walk, pose, place the camera, draw */
   update(dt: number, ask?: MoveInput) {
     const turn = this.input?.takeTurn(dt);
+    const arrival = this.tram.advance(dt);
+    if (arrival) this.teleport(arrival);
+    this.scene.setTram(this.tram.position, this.tram.destination, this.tram.camera);
+    if (this.tram.riding) {
+      this.report();
+      this.scene.tick(dt);
+      return;
+    }
     if (turn) {
       this.orbit.heading += turn.heading;
       this.orbit.pitch = clampPitch(this.orbit.pitch + turn.pitch);

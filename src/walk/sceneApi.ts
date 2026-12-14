@@ -2,6 +2,7 @@
 // Three's frame: x = site X, y = scene height (mPD - 62), z = 140 - site Y.
 
 import type { Floor } from "./interior.ts";
+import type { TramView } from "./tram.ts";
 
 export type StudentKind = "boy" | "girl";
 
@@ -31,6 +32,7 @@ export type SceneApi = {
     student: SceneStudent,
     dt: number,
   ): void;
+  setTram(position: number, destination: 0 | 1, view: TramView | null): void;
   tick(dt: number): void;
 };
 

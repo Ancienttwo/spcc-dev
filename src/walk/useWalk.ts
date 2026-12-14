@@ -35,7 +35,10 @@ export function useWalk(canvas: React.RefObject<HTMLCanvasElement | null>) {
   const [stage, setStage] = useState<WalkStage>("loading");
   const [spots, setSpots] = useState<Spot[]>([]);
   const [place, setPlace] = useState<Location>();
-  const current = place?.room ?? spots.find((s) => s.id === place?.outside);
+  const current =
+    place?.tram?.state === "riding"
+      ? { id: "tram", zh: "山頂纜車", en: "Peak Tram" }
+      : (place?.room ?? spots.find((s) => s.id === place?.outside));
   const parts = useRef<{ scene: SceneApi; grid: WalkGrid } | null>(null);
   const walk = useRef<Walk | null>(null);
 

@@ -697,3 +697,15 @@ a:focus-visible {
     bottom: auto;
   }
 }
+
+.door-action:disabled {
+  cursor: default;
+  background: var(--glass);
+  color: var(--ivory);
+}
+@media (max-width: 680px) and (min-height: 481px) {
+  .door-action[data-riding="true"] {
+    top: auto;
+    bottom: max(3.9rem, calc(env(safe-area-inset-bottom) + 3.2rem));
+  }
+}

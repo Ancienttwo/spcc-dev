@@ -13,6 +13,7 @@ import {
   SPORTS,
   type Wing,
 } from "./walk/interior";
+import { stops, type TramStatus } from "./walk/tram";
 import { useWalk } from "./walk/useWalk";
 import { WALK_COPY } from "./walk/walkCopy";
 
@@ -148,6 +149,39 @@ function FloorGuide({
   );
 }
 
+function TramControls({ trip, en, action }: { trip: TramStatus; en: boolean; action: () => void }) {
+  const stop = stops[trip.destination];
+  const destination = en ? stop.en : stop.zh;
+  const riding = trip.state === "riding";
+  const waiting = trip.state === "waiting";
+  const view =
+    trip.view === "follow" ? (en ? "Front view" : "車頭視角") : en ? "Follow view" : "車外視角";
+  return (
+    <>
+      {riding && (
+        <div className="walk-route">
+          {en ? "Peak Tram" : "山頂纜車"} → {destination} · {trip.seconds}s
+        </div>
+      )}
+      <button
+        type="button"
+        className="door-action"
+        data-riding={riding}
+        disabled={waiting}
+        onClick={action}
+      >
+        {!waiting && <kbd>F</kbd>}
+        {waiting
+          ? `${en ? "Tram arriving" : "纜車抵達中"} · ${trip.seconds}s`
+          : riding
+            ? view
+            : (en ? "Tram to " : "搭纜車往 ") + destination}
+        {!waiting && <Icon name="next" />}
+      </button>
+    </>
+  );
+}
+
 export function WalkPage() {
   const canvas = useRef<HTMLCanvasElement>(null);
   const { lang, en } = useLanguage();
@@ -218,6 +252,7 @@ export function WalkPage() {
                 {home}
               </Panel>
             </div>
+            {place?.tram && <TramControls trip={place.tram} en={en} action={takePassage} />}
             {place?.passage && (
               <button type="button" className="door-action" onClick={takePassage}>
                 <kbd>F</kbd>
@@ -248,7 +283,7 @@ export function WalkPage() {
                 {en ? "Facing stairs · Left up / Right down" : "面向樓梯　左上 · 右下"}
               </div>
             )}
-            <Controls en={en} />
+            {place?.tram?.state !== "riding" && <Controls en={en} />}
           </>
         )}
       </div>
