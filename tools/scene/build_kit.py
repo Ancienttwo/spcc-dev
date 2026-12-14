@@ -12,6 +12,7 @@ import gltfio
 import facade
 import pre2008
 import rail_cut
+import landings
 OUT, KIT, SHEETS = sys.argv[1], sys.argv[2], sys.argv[3:]
 EC, NC, H0 = 834315.0, 815195.0, 62.0
 NEAR_R = 450.0  # metres from the school; covers the campus, the tram and 香港公园
@@ -109,11 +110,24 @@ for k in indices: widths[k-10:k+11] = 6.6
 corridors = [(P, widths)]
 streets = json.load(open(os.path.join(os.path.dirname(__file__), '../../data/walk/streets.json')))
 park = json.load(open(os.path.join(os.path.dirname(__file__), '../../data/walk/park.json')))
+radii = landings.plan(streets+park['paths'])
+for (a,b,c),radius in radii.items():
+    i,j = round(EC+a-GRID['E0']),round(GRID['N1']-NC-b)
+    patch = h[j-6:j+7,i-6:i+7]
+    cover = np.hypot(*np.ogrid[-6:7,-6:7]) < radius+.8
+    np.minimum(patch,c+H0-.18,out=patch,where=cover)
+    gc[j-6:j+7,i-6:i+7][cover] = 5
 for street in streets + park['paths']:
     samples = []
     line = street['line']
     for a,b in zip(line,line[1:]):
-        samples.extend(np.linspace(a,b,math.ceil(math.dist(a,b)/1.5),endpoint=False))
+        length = math.dist(a[:2],b[:2])
+        start = landings.setback(radii,a,street['width'])
+        end = length-landings.setback(radii,b,street['width'])
+        if end<=start: raise ValueError('Overlapping landings on '+street['name'])
+        points = np.linspace(a,b,math.ceil(length/1.5),endpoint=False)
+        points[:,2] = np.interp(np.linalg.norm(points[:,:2]-a[:2],axis=1),[start,end],[a[2],b[2]])
+        samples.extend(points)
     path = np.array(samples+[line[-1]])[:,[0,2,1]]
     path[:,2] *= -1
     corridors.append((path,np.full(len(path),street['width']/2+.65)))
@@ -248,6 +262,28 @@ for k in order:
     if abs(E-EC-house['x']) < house['width']/2+R and abs(N-NC-house['y']) < house['depth']/2+R: continue
     if abs(E-EC-play['x']-8)<8+R and play['y']-6-R<N-NC<play['y']+play['levels']*play['spacing']+R: continue
     trees.append({'species': sp, 'site': [round(E - EC, 1), round(N - NC, 1)], 'size': {'H': round(H, 1), 'R': round(R, 1)}})
+
+# Fill the aviary valley from below the walkway. Match the existing instanced
+# trees and keep crowns outside the deck and its swept camera corridor.
+canopy = next(path for path in park['paths'] if path['name']=='Canopy walk')
+grove = np.random.default_rng(258)
+for a,b in zip(canopy['line'],canopy['line'][1:]):
+    if a[2]!=b[2]: continue
+    along = np.subtract(b[:2],a[:2])
+    normal = np.array([-along[1],along[0]]) / np.linalg.norm(along)
+    for side in (-1,1):
+        for fraction in (.2,.72):
+            tx,ty = np.round(a[:2] + along*(fraction+grove.uniform(-.12,.12)) +
+                             normal*side*grove.uniform(6.4,10.4),1)
+            ground = hat(EC+tx,NC+ty)-H0
+            H = min(15.,a[2]-ground+grove.uniform(2.4,6.3))
+            if H<5: continue
+            R = min(4.8,H*.35)
+            if any(np.min(np.hypot(path[:,0]-tx,path[:,2]+ty)) < R+3 for path,_ in corridors): continue
+            if any(math.dist(t['site'],(tx,ty))<3.6 for t in trees): continue
+            trees.append(dict(species='huai' if H>8 else 'guihua',
+                              site=[float(tx),float(ty)], size=dict(H=round(H,1),R=round(R,1))))
+
 json.dump({'trees': trees}, open(os.path.join(OUT, 'params_trees.json'), 'w'))
 json.dump([{'file': 'glb/%s.glb' % n, 't': [0, 0, 0], 'name': n} for n in ('spcc_school', 'spcc_city_near', 'spcc_city_far', 'spcc_infra', 'spcc_tram')], open(os.path.join(OUT, 'buildings.json'), 'w'), indent=1)
 print('trees', len(trees), {s: sum(t['species'] == s for t in trees) for s in ('camphor', 'huai', 'guihua')})

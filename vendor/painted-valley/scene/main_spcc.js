@@ -15,6 +15,7 @@ import { culmFragment, growBamboo, growColumn, growLotus, growTiered, growWillow
 import { createRiver } from './water.js';
 import { addFootprint, heightAt, paint, setZones, START, zoneAt } from './world.js';
 import { interiorView } from './interior.js';
+import { clearPaths } from '../../../src/walk/pathClearance.ts';
 import { hongKongPark } from './park.js';
 import { peakTram } from './peakTram.js';
 import { addPortico } from './portico.js';
@@ -137,6 +138,7 @@ if (zones) {
   console.log('zones', zones.zones.length);
 }
 const baked = await bakeGround({ heightAt, paint, ...GROUND });
+clearPaths(baked, GROUND);
 mark('bake');
 // bare ground in the compound is paving: grey stone, not the meadow's earth
 const one = (r, g, b, srgb) => {
@@ -576,7 +578,7 @@ for (const [name, sp] of Object.entries(SPECIES)) {
     t.three = [x, z, s, name, nw];
     // yaw: given (radians, site frame, toward +X at 0, +Y at π/2) or a scatter; local +x is three +x, site +Y is three -z
     q.setFromAxisAngle(up, t.yaw != null ? t.yaw : ((i * 2.399) % 6.283) + t.site[0]);
-    matrix.compose(new THREE.Vector3(x, Math.max(heightAt(x, z), t.z ?? -Infinity), z), q, new THREE.Vector3(s * nw, s * (0.95 + 0.1 * ((i * 7) % 5) * 0.25), s * nw));
+    matrix.compose(new THREE.Vector3(x, Math.max(field.heightAt(x, z), t.z ?? -Infinity), z), q, new THREE.Vector3(s * nw, s * (0.95 + 0.1 * ((i * 7) % 5) * 0.25), s * nw));
     matrix.toArray(transforms, i * 16);
   });
   updateTrees.push(addTreeLod(treeGroup, transforms, kind, sp.o, wood, core, leaves, SUN_LAYER));
@@ -615,7 +617,7 @@ if (zhuhai) {
       cs.forEach((c, i) => {
         const s = c[3] / nominal;
         q.setFromAxisAngle(up, c[4]);
-        matrix.compose(new THREE.Vector3(c[0] - centre.x, Math.max(heightAt(c[0], 140 - c[1]), c[2]) - centre.y, 140 - c[1] - centre.z), q, new THREE.Vector3(s, s, s));
+        matrix.compose(new THREE.Vector3(c[0] - centre.x, Math.max(field.heightAt(c[0], 140 - c[1]), c[2]) - centre.y, 140 - c[1] - centre.z), q, new THREE.Vector3(s, s, s));
         for (const m of parts) m.setMatrixAt(i, matrix);
       });
       for (const m of parts) m.computeBoundingSphere();
@@ -1064,4 +1066,4 @@ if (people.father) standPerson('father', 16.3, -12.6, Math.atan2(1.7, 2.4), 1.2)
 if (people.mother) standPerson('mother', 19.8, -12.8, Math.atan2(-1.8, 2.6), 2.1);
 tick(1 / 30);
 $('loading').style.display = 'none';
-window.__tsf = { setTram, drawInside, relight: (h) => { sky.setHour(h); cast(sky.sunDir); sunShadow(sky.sunDir); }, ready: true, timings, renderer, scene, camera, field, frame, sky, setView, setEye, heightAt, makeStudent, tick, people: () => Object.keys(people), info: () => renderer.info };
+window.__tsf = { setTram, drawInside, relight: (h) => { sky.setHour(h); cast(sky.sunDir); sunShadow(sky.sunDir); }, ready: true, timings, renderer, scene, camera, field, frame, sky, setView, setEye, heightAt: field.heightAt, makeStudent, tick, people: () => Object.keys(people), info: () => renderer.info };

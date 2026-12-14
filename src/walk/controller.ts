@@ -250,10 +250,26 @@ export class Walk {
     this.student.pose(this.phase, this.amount, this.run);
     const aspect = globalThis.innerHeight ? globalThis.innerWidth / globalThis.innerHeight : 1;
     const { eye, target } = followView({ ...this.pos, h }, this.orbit, this.ground, aspect);
+    // When looking across a bend, the flight behind the player can rise
+    // above the camera. Clear its handrail along the entire line of sight.
+    const onPath = streetHeight(this.pos.X, this.pos.Y) !== undefined;
+    if (onPath) {
+      for (let i = 1; i <= 8; i++) {
+        const t = i / 8;
+        const deck = streetHeight(
+          target.X + (eye.X - target.X) * t,
+          target.Y + (eye.Y - target.Y) * t,
+        );
+        if (deck !== undefined) {
+          const aim = h + 0.8;
+          eye.h = Math.max(eye.h, Math.min(h + 4.8, aim + (deck + 1.28 - aim) / Math.max(t, 0.4)));
+        }
+      }
+    }
     this.scene.setEye(
       [eye.X, eye.h, toThreeZ(eye.Y)],
       [target.X, target.h, toThreeZ(target.Y)],
-      streetHeight(this.pos.X, this.pos.Y) !== undefined ? (aspect < 0.75 ? 74 : 62) : FOV,
+      onPath ? (aspect < 0.75 ? 74 : 62) : FOV,
     );
     this.scene.tick(dt);
   }

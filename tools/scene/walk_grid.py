@@ -11,6 +11,8 @@
 import sys, os, json, gzip
 import numpy as np
 from collections import deque
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import landings
 
 STEP = 0.5          # metres a cell
 MAX_SLOPE = 35.0    # degrees
@@ -159,18 +161,23 @@ def build(scene, walk_dir):
         ok &= ~near_line(line,X,Y,path['width']/2+1)
     ok &= ~((X>=play['x']) & (X<=play['x']+15) & (Y>play['y']-5) &
             (Y<play['y']+(play['levels']-1)*play['spacing']+5))
+    radii = landings.plan(streets+park['paths'])
+    for (x,y,_), radius in radii.items():
+        deck_cells |= (X-x)**2+(Y-y)**2 <= (radius-.35)**2
     ok |= deck_cells
     for k in range(play['levels']):
         row = play['y']+play['spacing']*k
-        ok |= (X>=play['x']+1.5) & (X<=play['x']+14) & (abs(Y-row)<3.9)
-        ok |= (X>=play['x']) & (X<=play['x']+2) & (abs(Y-row)<=1)
+        ok &= ~((X>=play['x']+1.5) & (X<play['x']+2) & (abs(Y-row)<5))
+        ok |= (X>=play['x']+2) & (X<=play['x']+14) & (abs(Y-row)<3.9)
+        ok |= (X>=play['x']) & (X<=play['x']+2) & (Y>=row) & (Y<=row+1)
         ok &= ~((X>play['x']+4) & (X<play['x']+13) & (abs(Y-row)<2.6))
     ok &= ~trunk_mask(trees, X, Y, (x0, x1, y0, y1))
     walk = np.zeros_like(ok)
     for s in spots['spots']:
         rc = cell_of(x0, y1, *s['at'])
         if not walk[rc]: walk |= flood(ok, rc)
-    return walk, {'x0': x0, 'y1': y1, 'step': STEP, 'cols': cols, 'rows': rows}, spots
+    return walk, {'x0': x0, 'y1': y1, 'step': STEP, 'cols': cols, 'rows': rows,
+                  'landingRadii': {','.join(map(str,p)): r for p,r in radii.items()}}, spots
 
 
 def pack(walk):
