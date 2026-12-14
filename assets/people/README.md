@@ -17,6 +17,14 @@ The two students, the principal and two parents for the walk. None of them carri
 To build `rigged/` again, run `tools/characters/rig_m2m.py` once per person with `--role`, height, skirt and clips
 in the People table of `tools/README.md`.
 
+## Classroom cast
+
+The game builds independent teacher meshes in `vendor/painted-valley/scene/cast.js`.
+The two student GLBs also provide the animated uniforms for classmates. Their head
+and hair surfaces must remain disconnected from the uniform after welding UV seams.
+Run `bun run test tests/campus-cast.test.js` and inspect the packed rigs in the classroom
+after replacing either mesh.
+
 ## Before the repo goes public
 
 These models were made with Tripo. Tripo's terms (section 5.2.1) give the person who made a model all rights to it

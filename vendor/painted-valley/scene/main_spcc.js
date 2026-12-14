@@ -992,8 +992,8 @@ await Promise.all(
   }),
 );
 mark('people');
-function personMaterial(name,map){
-  return celFor({ name: 'm_person_' + name, map, color: new THREE.Color(1, 1, 1) }, 0, true);
+function personMaterial(name,map,skinned=true){
+  return celFor({ name: 'm_person_' + name, map, color: new THREE.Color(1, 1, 1) }, 0, skinned);
 }
 const updateGate=gateTraffic(people,scene,field,personMaterial);
 const mixers = [];

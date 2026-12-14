@@ -47,7 +47,8 @@ Enter the main block from the front gate and turn left into Form 3. The indoor c
 cycles through a 24-second recess and a 60-second class. Press F or tap in a classroom
 to start early or try a geometry question. Each lesson awards one star per session.
 The clock pauses outdoors and during dialogs. Tap the timer to mute the bell.
-Teachers reuse the adult rigs. School life and the timetable are fictional.
+Classmates share the uniform rigs and have twelve different looks. Four teachers use
+independent models. The teachers, school life and timetable are fictional.
 
 從後門沿纜車徑上行至麥當勞道站，或下行經天橋前往堅尼地道站。岔路向東沿堅尼地道通往香港公園。
 走到站台按 F 或點「乘車」選目的地。途中按 F 切換車外、車廂及車頭視角。地圖也可直接選站。
