@@ -30,3 +30,6 @@ moves into the room scene and the same renderer draws directly to the multisampl
 
 `scene/peakTram.js` builds the moving carriage, paired rails, sleepers and signs from the
 packed centreline. The generated tram GLB contains only the track bed.
+
+`scene/park.js` builds Hong Kong Park from the site plan in `data/walk/park.json`.
+It shares the geometry batching and bilingual signs in `scene/scenery.js` with the tram.

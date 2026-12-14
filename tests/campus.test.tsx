@@ -44,14 +44,14 @@ afterEach(async () => {
   delete window.__tsf;
 });
 
-it("switches the entry and opens the seven landmarks and both station starting points without starting WebGL", async () => {
+it("switches the entry and opens the campus, both stations and all park destinations without starting WebGL", async () => {
   await act(() => root.render(<EntryPage />));
   await act(() => host.querySelector<HTMLButtonElement>('button[lang="en"]')?.click());
   expect(host.querySelector("h1")?.textContent).toBe("Old Campus Walk");
   expect(host.querySelector(".enter")?.getAttribute("href")).toBe("/walk?lang=en");
   await act(() => host.querySelector<HTMLButtonElement>(".choose-link")?.click());
   expect(host.querySelector("dialog")?.open).toBe(true);
-  expect(host.querySelectorAll(".spot")).toHaveLength(9);
+  expect(host.querySelectorAll(".spot")).toHaveLength(13);
   expect(loadWalk).not.toHaveBeenCalled();
 });
 

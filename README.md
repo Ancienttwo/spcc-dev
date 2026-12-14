@@ -26,7 +26,7 @@ Build it with the pipeline in [`tools/`](tools/README.md) (Lands Department shee
 without it the walk shows a retry button and a link home. The entry page uses a baked WebP view of
 the reconstructed portico so it can open without loading Three.js or the packed scene.
 
-Start at the front gate with `/walk`, or choose any of the nine places listed in `data/walk/grid.json`.
+Start at the front gate with `/walk`, or choose any of the thirteen places listed in `data/walk/grid.json`.
 For example, `/walk?lang=en&spot=courtyard` starts in the courtyard in English. The map menu switches
 places during the walk. Use WASD or the arrow keys to move, Shift to run and Q/E or dragging to turn.
 On touchscreens, slide on the left to move and drag on the right to look around.
@@ -50,6 +50,15 @@ F cycles exterior, interior and front views. The stairs, footbridge and platform
 The six stations follow the [Transport Department route](https://www.td.gov.hk/filemanager/en/content_13/peaktram_e.pdf).
 Journey times are compressed. Only the two campus connections lead to walkable streets.
 Rebuild the scene and walk grid together after updating street geometry.
+
+從堅尼地道沿指示牌進入香港公園，岔路通往兒童遊樂場。沿尤德觀鳥園的架空步道繼續前行，
+可到人工湖和瀑布，或走上坡道參觀霍士傑溫室。遊樂設施只供觀賞。
+
+Follow Kennedy Road into Hong Kong Park. Branch off for the six play terraces or follow
+the Edward Youde Aviary boardwalk to the lake, waterfall and Forsgate Conservatory.
+The map links directly to each attraction. The play equipment is scenery. The paths,
+terraces and planting are artistic approximations based on modern terrain and park references.
+Regenerate the scene and walk grid together following [the build instructions](tools/README.md).
 
 Use `?quality=low` for a lighter render or `?capture=1` to preserve the drawing buffer for a capture.
 At medium quality the front gate uses a warm afternoon light. Brickwork, windows and the doors are
