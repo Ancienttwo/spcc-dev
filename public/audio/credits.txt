@@ -1,0 +1,13 @@
+Footfalls — CC BY 3.0
+https://creativecommons.org/licenses/by/3.0/
+
+Original recordings by swuing
+footstep-concrete.wav — https://freesound.org/people/swuing/sounds/38873/
+footstep-wood.wav — https://freesound.org/people/swuing/sounds/38876/
+
+From Footsteps on different surfaces, mastered by congusbongus
+https://opengameart.org/content/footsteps-on-different-surfaces
+
+Adapted for spcc.dev from variants 0, 1, 4, 3, 8, 7 of boots and wood.
+Converted to mono at 24 kHz, filtered, level-matched, trimmed, faded and
+combined into one sample bank. The game licence does not apply to this audio.
