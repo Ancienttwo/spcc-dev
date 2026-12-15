@@ -556,3 +556,26 @@ describe("Club practice", () => {
     }
   });
 });
+
+it("sounds only running foot contacts and stops at a wall", () => {
+  for (const fps of [30, 60]) {
+    const { scene, poses } = recordingScene();
+    const contacts: boolean[] = [];
+    const walk = new Walk(scene, openGrid(), "boy", undefined, undefined, 0, (indoor, right) => {
+      expect(indoor).toBe(false);
+      contacts.push(right);
+    });
+    for (let i = 0; i < fps; i++) walk.update(1 / fps, WALK);
+    expect(contacts).toHaveLength(0);
+    for (let i = 0; i < fps * 2; i++) walk.update(1 / fps, RUN);
+    const phase = poses.at(-1)?.phase ?? 0;
+    expect(contacts.length).toBeGreaterThanOrEqual(5);
+    expect(contacts.at(-1)).toBe(Math.floor(phase / Math.PI + 0.5) % 2 === 0);
+    expect(contacts.every((right, i) => !i || contacts[i - 1] !== right)).toBe(true);
+    const count = contacts.length;
+    scene.crowd.add(walk.pos.X, walk.pos.Y + 0.68);
+    for (let i = 0; i < fps; i++) walk.update(1 / fps, RUN);
+    for (let i = 0; i < fps; i++) walk.update(1 / fps, STILL);
+    expect(contacts).toHaveLength(count);
+  }
+});

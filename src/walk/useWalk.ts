@@ -113,6 +113,7 @@ export function useWalk(canvas: React.RefObject<HTMLCanvasElement | null>) {
         },
         (teaching) => bell.ring(teaching),
         elapsed,
+        (indoor, right) => bell.footfall(indoor, right),
       );
       const spot = landingSpot(p.grid, location.search);
       walk.current.teleport(elapsed ? "front_gate" : spot.id);

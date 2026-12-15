@@ -90,6 +90,7 @@ export class Walk {
     private readonly onLocation?: (location: Location) => void,
     ring?: (teaching: boolean) => void,
     elapsed = 0,
+    private readonly onFootfall?: (indoor: boolean, right: boolean) => void,
   ) {
     this.day = new SchoolDay(ring);
     this.day.elapsed = elapsed;
@@ -286,7 +287,12 @@ export class Walk {
     this.pose(moved / dt, dt);
     // one cycle per stride, the stride each person's clips are made for (tools/characters/rig_m2m.py)
     const { walk, run } = this.student.strides;
+    // The exported clips plant a foot at 1/4 and 3/4 of every stride.
+    const previous = Math.floor(this.phase / Math.PI + 0.5);
     this.phase += (moved / (walk + (run - walk) * this.run)) * Math.PI * 2;
+    const contact = Math.floor(this.phase / Math.PI + 0.5);
+    if (ask.run && moved > WALK_SPEED * dt && contact > previous)
+      this.onFootfall?.(level !== null, contact % 2 === 0);
     this.pos = next;
   }
 
