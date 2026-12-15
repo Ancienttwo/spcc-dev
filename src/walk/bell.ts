@@ -63,7 +63,7 @@ export class SchoolBell {
     this.nextStep[side] = (pair + 1) % 3;
     const source = ctx.createBufferSource();
     source.buffer = this.steps;
-    this.stepGain.gain.value = 10 ** ((indoor ? -10 : -13) / 20);
+    this.stepGain.gain.value = 10 ** ((indoor ? -10 : -15) / 20);
     source.connect(this.stepGain);
     source.start(0, slot * 0.25, 0.24);
   }

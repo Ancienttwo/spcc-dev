@@ -2,7 +2,7 @@ import * as T from 'three';
 import { dressStudent, faculty, classCast } from './cast.js';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
 import { DESK_SEAT_OFFSET, buildings, elevation, layoutAt, wingAt, indoorOpen } from '../../../src/walk/interior.ts';
-import { classroomGroup, studentAt, phaseAt, gathering } from '../../../src/walk/schoolDay.ts';
+import { classroomGroup, studentAt, phaseAt, gathering, timetable, DAY } from '../../../src/walk/schoolDay.ts';
 
 const xAxis = new T.Vector3(1, 0, 0);
 const axisTurn = new T.Quaternion(),
@@ -231,7 +231,34 @@ export function schoolLife(scene, people, contact, crowd, inView) {
   };
 }
 
-// Two staggered school arrivals along the level strip in front of the portico.
+// Duty starts and ends at the arrival positions. Keep time across bells so
+// neither prefect jumps when lessons change or the player returns outdoors.
+const dutyDuration = DAY - timetable[0].duration - timetable.at(-1).duration;
+function gateDuty(elapsed, i) {
+  const time = elapsed % DAY - timetable[0].duration;
+  const leg = dutyDuration / (i ? 14 : 16);
+  const index = Math.floor(time / leg);
+  const local = time - index * leg;
+  const out = index % 2 === 0;
+  const side = i ? 1 : -1;
+  const length = i ? 2.8 : 3.5;
+  const t = local - (i ? 6 : 2);
+  const travel = length * 1.3;
+  const u = T.MathUtils.clamp(t / travel, 0, 1);
+  const distance = length * T.MathUtils.smoothstep(u, 0, 1);
+  const speed = 6 * u * (1 - u) * length / travel;
+  const turn = T.MathUtils.smoothstep(t, -.8, 0) - T.MathUtils.smoothstep(t, travel, travel + .8);
+  const rest = -side * .45;
+  const walking = side * (out ? 1 : -1) * Math.PI / 2;
+  const facing = T.MathUtils.lerp(rest, walking, turn);
+  return {
+    x: (i ? 21 : 19) + side * (out ? distance : length - distance),
+    rotation: T.MathUtils.lerp(Math.PI, facing, T.MathUtils.smoothstep(time, 0, 1.2)),
+    moving: Math.min(1, speed / .8),
+    metres: index * length + distance,
+  };
+}
+
 export function gateTraffic(people, scene, field, material, crowd) {
   const walkers = [];
   for (const [i, name] of ['boy', 'girl'].entries()) {
@@ -258,24 +285,25 @@ export function gateTraffic(people, scene, field, material, crowd) {
     const { session, time } = phaseAt(elapsed);
     const leaving = session.id === 'home';
     for (const { root, mixer, walk, idle, i, scale } of walkers) {
-      root.visible = near && (leaving || session.id === 'arrival');
+      root.visible = near;
       if (!root.visible) continue;
       // Finish at the entrance or pickup point instead of snapping eleven metres
       // backwards every time the walk reaches the end of the strip.
-      const metres = Math.min(11, Math.max(0, time - i * 1.7) * 1.24);
-      const moving = T.MathUtils.smoothstep(Math.min(metres, 11 - metres), 0, .45);
+      const duty = !leaving && session.id !== 'arrival' ? gateDuty(elapsed, i) : null;
+      const metres = duty?.metres ?? Math.min(11, Math.max(0, time - i * 1.7) * 1.24);
+      const moving = duty?.moving ?? T.MathUtils.smoothstep(Math.min(metres, 11 - metres), 0, .45);
       walk.setEffectiveWeight(moving);
       idle.setEffectiveWeight(1 - moving);
       idle.time = time % idle.getClip().duration;
       const direction = (i ? -1 : 1) * (leaving ? -1 : 1);
-      const x = (i ? 21 : 19) + direction * (leaving ? metres : metres - 11);
+      const x = duty?.x ?? (i ? 21 : 19) + direction * (leaving ? metres : metres - 11);
       const z = 148.1 + i * .83;
       const { x: px, y: pz } = field.uniforms.uWalker.value;
       const lane = crowd.pass(x, 140-z, direction * Math.PI/2, px, 140-pz, (_,Y) => Y > -10 && Y < -7);
       const depth = 140 - lane.y;
       crowd.add(x, lane.y);
       root.position.set(x, field.heightAt(x, depth), depth);
-      root.rotation.y = direction * (Math.PI / 2 + (leaving ? 0 : Math.PI / 2 * T.MathUtils.smoothstep(metres, 10, 11)));
+      root.rotation.y = duty?.rotation ?? direction * (Math.PI / 2 + (leaving ? 0 : Math.PI / 2 * T.MathUtils.smoothstep(metres, 10, 11)));
       walk.time = ((metres / (scale * root.userData.walk_stride)) % 1) * walk.getClip().duration;
       mixer.update(0);
     }

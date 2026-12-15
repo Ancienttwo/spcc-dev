@@ -1,6 +1,7 @@
 // Decorative interpretation of the pre-2008 portico. Local X follows the
 // facade, Y is height above the step and Z points out to MacDonnell Road.
 // Merge by finish so the window bars, stonework and doors cost eight draws.
+import { gateInsignia } from './gateInsignia.js';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
@@ -9,6 +10,7 @@ export function addPortico(site, celFor, shadowCasters, sunLayer) {
   detail.position.set(15.4, 20.9, 146.2);
   detail.rotation.y = Math.atan2(0.27, 0.963);
   site.add(detail);
+  gateInsignia(detail, celFor, shadowCasters, sunLayer);
   const batches = {};
   const box = (style, s, y, d, w, h, z) => {
     const geo = new THREE.BoxGeometry(w, h, z).translate(s, y, d);
