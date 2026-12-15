@@ -1063,7 +1063,7 @@ function makePerson(name) {
 function standPerson(name, X, Y, heading, t) {
   const { root, act } = makePerson(name);
   const z = 140 - Y;
-  root.position.set(X, heightAt(X, z), z);
+  root.position.set(X, field.heightAt(X, z), z);
   root.rotation.y = Math.PI - heading;
   if (act.idle) act.idle.time = t;
   const slot = ['principal', 'father', 'mother'].indexOf(name);

@@ -136,6 +136,11 @@ function model(green, draw) {
   return scene;
 }
 
+function batchPlanes(scene, planes, material) {
+  scene.add(new T.Mesh(mergeGeometries(planes), material));
+  for (const plane of planes) plane.dispose();
+}
+
 function build(plan, kit) {
   const { scene, solid, box, round, picture, green, ivory, oak, trim, brass } = kit;
   const wood = paving(true),
@@ -157,12 +162,10 @@ function build(plan, kit) {
     c.fillStyle = g;
     c.fillRect(0, 0, 128, 128);
   });
+  const shadows = [], patches = [];
   const shade = new T.MeshBasicMaterial({ map: ao, transparent: true, depthWrite: false });
   function shadow(x, y, w, d) {
-    const o = new T.Mesh(new T.PlaneGeometry(w, d), shade);
-    o.rotation.x = -Math.PI / 2;
-    o.position.set(x, 0.008, -y);
-    scene.add(o);
+    shadows.push(new T.PlaneGeometry(w, d).rotateX(-Math.PI / 2).translate(x, 0.008, -y));
   }
   const W = HALF_WIDTH,
     A = HALF_HALL,
@@ -212,11 +215,9 @@ function build(plan, kit) {
     for (const x of [1.65, 1.78]) box(x * side, L / 2, 0.003, x === 1.65 ? 0.075 : 0.032, L, 0.005, green);
     for (let y = 1.5; y < L; y += 3) {
       const x = side * (W - 0.15);
-      const patch = new T.Mesh(new T.PlaneGeometry(4.8, 3.3), sunPatch);
-      patch.rotation.x = -Math.PI / 2;
-      patch.rotation.z = side < 0 ? Math.PI : 0;
-      patch.position.set(x - side * 2.4, 0.005, -y);
-      scene.add(patch);
+      patches.push(new T.PlaneGeometry(4.8, 3.3)
+        .rotateZ(side < 0 ? Math.PI : 0).rotateX(-Math.PI / 2)
+        .translate(x - side * 2.4, 0.005, -y));
       for (const dy of [-1.22, -0.61, 0, 0.61, 1.22])
         box(x - side * 0.045, y + dy, 2.14, 0.12, 0.055, 2.4, ivory);
       for (const h of [1, 1.75, 2.5, 3.3]) box(x - side * 0.045, y, h, 0.13, 2.5, 0.06, ivory);
@@ -297,7 +298,12 @@ function build(plan, kit) {
     light.position.set(r.side * 7.4, 2.64, -y);
     scene.add(light);
   }
-  furnish(plan, { solid, box, round, sign, picture, painted, shadow, green, ivory, oak, trim, brass });
+  batchPlanes(scene, patches, sunPatch);
+  // Only the shell follows the storey height. Furniture and actors share metre units.
+  const furniture = model(green, (parts) => furnish(plan, { ...parts, shadow }));
+  furniture.scale.y = buildings.main.rise / buildings[plan.wing].rise;
+  scene.add(furniture);
+  batchPlanes(scene, shadows, shade);
 }
 
 function notice(room, k) {
@@ -356,7 +362,7 @@ export function interiorView(renderer,people,nearbyPeople,crowd) {
         wing === 'east' ? 0x326977 : n === 3 ? 0x38665b : n === 2 ? 0x435f77 : n < 0 ? 0x57675b : 0x674b3d;
       group = model(color, (kit) => build(layoutAt(wing, n), kit));
       group.position.set(buildings[wing].x, elevation(wing, n), 0);
-      group.scale.y = buildings[wing].rise / 3.9;
+      group.scale.y = buildings[wing].rise / buildings.main.rise;
       scene.add(group);
     }
     group.visible = true;
@@ -368,6 +374,7 @@ export function interiorView(renderer,people,nearbyPeople,crowd) {
   const materials = new WeakMap();
   let avatar = null,
     outside = null,
+    shoulder = 0,
     distance = 3;
   function leave() {
     if (!avatar) return;
@@ -376,6 +383,7 @@ export function interiorView(renderer,people,nearbyPeople,crowd) {
     });
     outside.add(avatar);
     avatar = null;
+    shoulder = 0;
     distance = 3;
   }
   function enter(model) {
@@ -472,20 +480,58 @@ export function interiorView(renderer,people,nearbyPeople,crowd) {
     }
     distance = Math.min(clearance, distance + 5 * dt);
     const eye = { X: x - distance * sin, Y: y - distance * cos };
+    // Slide along a wall if the arm is compressed. Trace the diagonal too,
+    // otherwise a free camera endpoint could still look through a door post.
+    const reach = 1.65 * (1 - T.MathUtils.smoothstep(distance, .28, 1.85));
+    if (reach > 0) {
+      const side = shoulder < 0 ? -1 : 1;
+      function available(sign) {
+        let span = 0;
+        for (let d = .08; d <= reach; d += .08) {
+          if (!reachable(level, player, eye.X + sign*d*cos, eye.Y - sign*d*sin, true)) break;
+          span = d;
+        }
+        return span;
+      }
+      const space = available(side);
+      const other = space < .5 ? available(-side) : 0;
+      const target = other > space + .3 ? -side*other : side*space;
+      shoulder += T.MathUtils.clamp(target - shoulder, -dt*5, dt*5);
+      shoulder = T.MathUtils.clamp(shoulder, -reach, reach);
+      const steps = Math.ceil(Math.hypot(distance, shoulder)/.08);
+      for (let i = 1; i <= steps; i++) {
+        const t = i/steps;
+        if (!reachable(level, player, x + (shoulder*cos-distance*sin)*t, y - (shoulder*sin+distance*cos)*t, true)) {
+          shoulder = 0;
+          break;
+        }
+      }
+      eye.X += shoulder*cos;
+      eye.Y -= shoulder*sin;
+    } else shoulder = 0;
     const eyeLevel = nextLevel(level, player, eye);
     const eyeFloor = insideHeight(eyeLevel, eye);
-    const look = Math.min(1, distance / 1.3);
-    const ceiling = buildings[wing].rise - 0.76;
-    const height = Math.min(ceiling, Math.max(1.75, 1.99 + pitch * 1.3) + 0.32 * (1 - look));
+    // With very little space behind the player, look down toward the body
+    // rather than framing an empty room above the back of the head.
+    const close = 1 - T.MathUtils.smoothstep(Math.hypot(distance, shoulder), 0.35, 2.1);
+    const eyeWing = wingAt(eye.X);
+    const rise = buildings[eyeWing].rise;
+    const jamb = Math.abs(Math.abs(eye.X - buildings[eyeWing].x) - HALF_HALL);
+    // Stay under the lintel as the arm crosses a doorway, including East's lower headers.
+    const ceiling = eye.Y < LENGTH
+      ? T.MathUtils.lerp(2.44 * rise / buildings.main.rise, rise - 0.76, T.MathUtils.smoothstep(jamb, .2, 1.1))
+      : rise - 0.76;
+    const height = Math.min(ceiling, Math.max(1.75, 1.99 + pitch * 1.3) + 0.65 * close);
     camera.aspect = renderer.domElement.width / renderer.domElement.height;
-    camera.fov = portrait ? 83 : 69;
+    camera.fov = (portrait ? 83 : 69) + 12 * close;
     camera.updateProjectionMatrix();
     camera.position.set(eye.X, eyeFloor + height, -eye.Y);
-    const ahead = 0.72 + (1 - look) * 0.28;
-    camera.lookAt(x + sin * ahead, feet + 1.28 - pitch * 1.16, -y - cos * ahead);
+    const ahead = 0.72 - 0.22 * close;
+    camera.lookAt(x + sin * ahead, feet + 1.28 - pitch * (1.16 - close) - 0.22 * close, -y - cos * ahead);
     crowd.begin(level);
     updateLife(level,x,y,elapsed,portrait);
     nearbyPeople(scene,camera,dt,level,x,y,contact);
+    renderer.info.reset();
     renderer.setRenderTarget(null);
     renderer.render(scene, camera);
   }

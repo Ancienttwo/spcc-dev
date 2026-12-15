@@ -125,7 +125,7 @@ function streets(site, celFor, { box, put }) {
       .setPosition(a.x, a.h, 140 - a.y);
     const slope = (b.h - a.h) / length;
     const edge = width / 2 - 0.1;
-    const road = name === 'Kennedy Road' && ax >= 20;
+    const road = section.carriageway;
     function beam(color, x, y, start, end, w, h) {
       const mid = (start + end) / 2;
       const g = new T.BoxGeometry(w, h, (end - start) * Math.hypot(1, slope))
@@ -157,10 +157,10 @@ function streets(site, celFor, { box, put }) {
       }
     }
     if (road) {
-      beam('asphalt', width / 2 + 3.2, -0.24, -section.inset, length + section.outset, 6.4, 0.32);
+      beam('asphalt', width / 2 + road / 2, -0.24, -section.inset, length + section.outset, road, 0.32);
       for (const x of [width / 2 + 0.16, width / 2 + 0.32])
         beam('gold', x, -0.068, -section.inset, length + section.outset, 0.075, 0.012);
-      for (let d = 0; d < length - 2; d += 4) beam('ivory', width / 2 + 3.2, -0.064, d, d + 1.9, 0.103, 0.012);
+      for (let d = 0; d < length - 2; d += 4) beam('ivory', width / 2 + road / 2, -0.064, d, d + 1.9, 0.103, 0.012);
     }
     for (const side of [-1, 1]) {
       const x = side * edge;

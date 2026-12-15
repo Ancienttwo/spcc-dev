@@ -120,8 +120,10 @@ function actor(people, scene, contact, kind, seed) {
         bend('skirt_f' + s, -1.32 * sit);
         bend('skirt_b' + s, -1.05 * sit);
         const sign = s === 'l' ? 1 : -1;
-        aim('upperarm_' + s, 'lowerarm_' + s, sign * 0.23, 0.855, 0.21, sit);
-        aim('lowerarm_' + s, 'hand_' + s, sign * 0.14, 0.84, 0.49, sit);
+        const writing = reading && s === 'r';
+        const reach = writing ? .10 + .016 * Math.sin(time * 3 + seed) : .08;
+        aim('upperarm_' + s, 'lowerarm_' + s, sign * .22, .74, reach, sit);
+        aim('lowerarm_' + s, 'hand_' + s, sign * (writing ? .045 : .135), .825, writing ? .385 : .33, sit);
       }
       for (const { bone, pose } of wrists) {
         remember(bone);
@@ -245,16 +247,23 @@ export function gateTraffic(people, scene, field, material, crowd) {
     const scale = dressStudent(root, name, i + 1, people, material);
     scene.add(root);
     const walk = mixer.clipAction(clip).play();
-    walkers.push({ root, mixer, walk, i, scale });
+    const idle = mixer.clipAction(source.animations.find((c) => c.name.split('.')[0] === 'idle')).play();
+    walkers.push({ root, mixer, walk, idle, i, scale });
   }
   return (elapsed, camera) => {
     const near = Math.hypot(camera.position.x - 18, camera.position.z - 149) < 42;
     const { session, time } = phaseAt(elapsed);
     const leaving = session.id === 'home';
-    for (const { root, mixer, walk, i, scale } of walkers) {
+    for (const { root, mixer, walk, idle, i, scale } of walkers) {
       root.visible = near && (leaving || session.id === 'arrival');
       if (!root.visible) continue;
-      const metres = (time * 1.24 + i * 5.5) % 11;
+      // Finish at the entrance or pickup point instead of snapping eleven metres
+      // backwards every time the walk reaches the end of the strip.
+      const metres = Math.min(11, Math.max(0, time - i * 1.7) * 1.24);
+      const moving = T.MathUtils.smoothstep(Math.min(metres, 11 - metres), 0, .45);
+      walk.setEffectiveWeight(moving);
+      idle.setEffectiveWeight(1 - moving);
+      idle.time = time % idle.getClip().duration;
       const direction = (i ? -1 : 1) * (leaving ? -1 : 1);
       const x = (i ? 21 : 19) + direction * (leaving ? metres : metres - 11);
       const z = 148.1 + i * .83;
@@ -263,7 +272,7 @@ export function gateTraffic(people, scene, field, material, crowd) {
       const depth = 140 - lane.y;
       crowd.add(x, lane.y);
       root.position.set(x, field.heightAt(x, depth), depth);
-      root.rotation.y = direction * Math.PI / 2;
+      root.rotation.y = direction * (Math.PI / 2 + (leaving ? 0 : Math.PI / 2 * T.MathUtils.smoothstep(metres, 10, 11)));
       walk.time = ((metres / (scale * root.userData.walk_stride)) % 1) * walk.getClip().duration;
       mixer.update(0);
     }

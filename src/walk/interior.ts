@@ -205,9 +205,10 @@ function plan(wing: Wing, floor: Floor, rooms: Space[]) {
       en: wing === "east" ? "East corridor" : floor === 3 ? "Entrance hall" : "Main corridor",
     },
     walkable(X: number, Y: number, camera = false) {
-      const r = camera ? 0.16 : RADIUS;
+      // The window mullions and sills project 31 cm into the room.
+      const r = camera ? 0.21 : RADIUS;
       return (
-        Math.abs(X) < HALF_WIDTH - r &&
+        Math.abs(X) < HALF_WIDTH - (camera ? 0.5 : 0.31 + RADIUS) &&
         Y > r &&
         (Y < LENGTH - r || Math.abs(X) < HALF_HALL - 0.6) &&
         !(camera ? structure : obstacles).some(

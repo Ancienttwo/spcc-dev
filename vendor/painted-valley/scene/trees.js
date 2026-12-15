@@ -253,6 +253,20 @@ void main() {
 }
 `;
 
+// Cut only foliage between the camera and the walker. A near leaf card
+// can otherwise fill the entire screen when orbiting under a crown.
+const sightline = /* glsl */ `
+bool coversWalker(vec3 world) {
+  vec3 delta = world - uCamPos;
+  if (uWalker.w <= 0.0 || dot(delta, delta) > 64.0) return false;
+  vec2 arm = uWalker.xy - uCamPos.xz;
+  float t = dot(delta.xz, arm) / max(dot(arm, arm), 0.001);
+  if (t > 1.0) return false;
+  vec2 offset = delta.xz - arm * max(0.0, t);
+  return dot(offset, offset) < 1.44;
+}
+`;
+
 const leafFragment = /* glsl */ `
 ${COMMON}
 layout(location = 0) out vec4 outC;
@@ -261,7 +275,9 @@ in vec2 vUv;
 in vec3 vWorld;
 in vec3 vBall;
 in vec3 vRand;
+${sightline}
 void main() {
+  if (coversWalker(vWorld)) discard;
   float dist = distance(vWorld, uCamPos);
   vec4 leaf = texture(tLeaf, vUv);
   float a = leaf.g;
@@ -296,7 +312,9 @@ in vec3 vWorld;
 in vec3 vBall;
 in vec3 vRand;
 uniform sampler2D tLeaf;
+${sightline}
 void main() {
+  if (coversWalker(vWorld)) discard;
   vec3 N = normalize(vBall);
 #ifndef SOLID_CANOPY
   // not a solid: a shell of leaves, cut from the same sprays, that you see into

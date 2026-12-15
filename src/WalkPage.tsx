@@ -235,6 +235,9 @@ export function WalkPage() {
   return (
     <main className="walk" lang={lang}>
       <canvas id="view" ref={canvas} aria-label={siteCopy(lang).title} />
+      <div className="thumb-pad" aria-hidden="true">
+        <i />
+      </div>
       <div id="walk-ui">
         <div className="load-screen" hidden={stage !== "loading"} role="status">
           <h1>{siteCopy(lang).title}</h1>
@@ -342,9 +345,7 @@ export function WalkPage() {
                 <Icon name="next" />
               </button>
             )}
-            <div className="thumb-pad" aria-hidden="true">
-              <i />
-            </div>
+
             {place && place.floor !== null && (
               <button
                 type="button"
