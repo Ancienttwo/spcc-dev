@@ -2,7 +2,9 @@
 export class SchoolBell {
   private audio?: AudioContext;
   private output?: GainNode;
-  private readonly steps = new Map<boolean, AudioBuffer>();
+  private steps?: AudioBuffer;
+  private stepGain?: GainNode;
+  private readonly nextStep = [0, 0];
 
   enable() {
     if (!globalThis.AudioContext) return false;
@@ -11,6 +13,9 @@ export class SchoolBell {
       this.audio = ctx;
       this.output = ctx.createGain();
       this.output.connect(ctx.destination);
+      this.stepGain = ctx.createGain();
+      this.stepGain.connect(this.output);
+      void this.loadSteps(ctx).catch((error) => globalThis.reportError(error));
     }
     void this.audio.resume();
     if (this.output) this.output.gain.value = 1;
@@ -39,44 +44,28 @@ export class SchoolBell {
       }
     }
   }
+  private async loadSteps(ctx: AudioContext) {
+    const response = await fetch("/audio/footfalls.wav");
+    if (!response.ok) throw new Error(`Footfalls HTTP ${response.status}`);
+    this.steps = await ctx.decodeAudioData(await response.arrayBuffer());
+  }
+
   footfall(indoor: boolean, right: boolean) {
     const ctx = this.audio,
       output = this.output;
-    if (!ctx || !output?.gain.value || ctx.state !== "running") return;
-    let buffer = this.steps.get(indoor);
-    if (!buffer) {
-      buffer = ctx.createBuffer(1, Math.ceil(ctx.sampleRate * 0.19), ctx.sampleRate);
-      const samples = buffer.getChannelData(0);
-      // Heel impact, a short sole scuff and a quieter toe contact.
-      let low = 0,
-        mid = 0;
-      for (let i = 0; i < samples.length; i++) {
-        const t = i / ctx.sampleRate,
-          noise = Math.random() * 2 - 1;
-        low += 0.045 * (noise - low);
-        mid += 0.32 * (noise - mid);
-        const toe = Math.max(0, t - 0.049);
-        const impact = (1 - Math.exp(-t * 1400)) * Math.exp(-t * 43);
-        const scuff = (1 - Math.exp(-toe * 400)) * Math.exp(-toe * 48);
-        const thump = Math.sin(
-          2 * Math.PI * ((indoor ? 130 : 98) * t + 0.81 * (1 - Math.exp(-t * 110))),
-        );
-        samples[i] =
-          impact * (0.115 * thump + 0.26 * low + 0.08 * mid) +
-          scuff * (0.17 * low + 0.069 * mid + 0.019 * noise);
-      }
-      if (indoor) {
-        const delay = Math.round(0.043 * ctx.sampleRate);
-        for (let i = delay; i < samples.length; i++)
-          samples[i] = Number(samples[i]) + Number(samples[i - delay]) * 0.17;
-      }
-      this.steps.set(indoor, buffer);
-    }
+    if (!ctx || !output?.gain.value || ctx.state !== "running" || !this.steps || !this.stepGain)
+      return;
+    // Six concrete then six wood recordings. Adjacent quarter-second slots
+    // are left/right pairs with silence at the end to isolate each impact.
+    const side = right ? 1 : 0;
+    const pair = this.nextStep[side] ?? 0;
+    const slot = (indoor ? 6 : 0) + pair * 2 + side;
+    this.nextStep[side] = (pair + 1) % 3;
     const source = ctx.createBufferSource();
-    source.buffer = buffer;
-    source.playbackRate.value = (right ? 0.965 : 1.025) + Math.random() * 0.025;
-    source.connect(output);
-    source.start();
+    source.buffer = this.steps;
+    this.stepGain.gain.value = 10 ** ((indoor ? -10 : -13) / 20);
+    source.connect(this.stepGain);
+    source.start(0, slot * 0.25, 0.24);
   }
   ambient(aboard: boolean, weather: string) {
     const ctx = this.audio,

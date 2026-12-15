@@ -25,3 +25,8 @@ The items below keep their own terms.
 5. Mesh2Motion human skeleton and animation clips (vendor/mesh2motion/)
    From github.com/scottpetrovic/mesh2motion-app. CC0 1.0; the licence text is
    kept next to the files. The people's idle, walk and run come from it.
+
+6. Running footsteps (public/audio/footfalls.wav)
+   Original concrete and wood recordings by swuing, mastered by congusbongus
+   for Footsteps on different surfaces. CC BY 3.0. See public/audio/credits.txt
+   for sources, licence link and changes.

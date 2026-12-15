@@ -323,6 +323,11 @@ export function WalkPage() {
                   {en ? "Sound" : "遊戲音效"}　{sound ? (en ? "On" : "開") : en ? "Off" : "關"}
                 </button>
                 <p>{en ? WALK_COPY.helpEn : WALK_COPY.help}</p>
+                <p>
+                  <a href="/audio/credits.txt" target="_blank" rel="noreferrer">
+                    {en ? "Footstep credits" : "腳步聲素材"} · swuing / congusbongus · CC BY 3.0
+                  </a>
+                </p>
                 {home}
               </Panel>
             </div>
