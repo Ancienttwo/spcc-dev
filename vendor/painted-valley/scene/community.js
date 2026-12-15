@@ -3,7 +3,7 @@
 import * as T from 'three';
 import roster from '../../../data/walk/community.json';
 import { elevation, wingAt } from '../../../src/walk/interior.ts';
-import { streetHeight } from '../../../src/walk/streets.ts';
+import { clearsRail, streetHeight } from '../../../src/walk/streets.ts';
 import { toThreeZ } from '../../../src/walk/sceneApi.ts';
 
 export function routeAt(person, seconds) {
@@ -98,7 +98,7 @@ export function community(loader, base, field, crowd, outdoorMaterial) {
       })
       .finally(() => loading.delete(key));
   }
-  return (scene, camera, dt, floor, x, y, contact, pickup = true) => {
+  return (scene, camera, dt, floor, x, y, contact, pickup = true, inView) => {
     clock += dt;
     const indoor = floor !== undefined;
     const small = camera.aspect < 0.85;
@@ -128,7 +128,7 @@ export function community(loader, base, field, crowd, outdoorMaterial) {
       cache.delete(key);
       cache.set(key, a);
       if (person.to) {
-        const lane = crowd.pass(pose.x, pose.y, pose.heading, x, y, (X,Y) => streetHeight(X,Y) !== undefined);
+        const lane = crowd.pass(pose.x, pose.y, pose.heading, x, y, (X,Y) => clearsRail(X,Y) && streetHeight(X,Y) !== undefined);
         pose.x = lane.x;
         pose.y = lane.y;
       }
@@ -136,7 +136,7 @@ export function community(loader, base, field, crowd, outdoorMaterial) {
       const h = indoor
         ? elevation(wingAt(pose.x), floor)
         : (streetHeight(pose.x, pose.y) ?? field.heightAt(pose.x, toThreeZ(pose.y)));
-      a.update(scene, pose, h, time, dt);
+      if (!indoor || inView(pose.x, pose.y, h)) a.update(scene, pose, h, time, dt);
     }
     for (const [key, a] of cache) {
       if (cache.size <= (small ? 7 : 10)) break;

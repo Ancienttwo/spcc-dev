@@ -137,13 +137,15 @@ function actor(people, scene, contact, kind, seed) {
   return { root, place };
 }
 
-export function schoolLife(scene, people, contact, crowd) {
+export function schoolLife(scene, people, contact, crowd, inView) {
+  const placed = new Set();
   const pool = new Map(),
     routes = new WeakMap();
   return function update(level, x, y, time, portrait) {
     const wing = wingAt(x),
       origin = buildings[wing].x,
       ground = elevation(wing, level);
+    placed.clear();
     for (const a of pool.values()) a.root.visible = false;
     if (Math.abs(x - origin) > 11 || y > 22) return;
     const phase = phaseAt(time);
@@ -151,18 +153,19 @@ export function schoolLife(scene, people, contact, crowd) {
       const teacher = kind === 'teacher';
       if (!people[teacher ? faculty[index] : kind]) return;
       const key = kind + index;
-      let a = pool.get(key);
-      if (!a) {
-        a = actor(people, scene, contact, kind, index);
-        a.root.visible = false;
-        pool.set(key, a);
-      }
-      if (a.root.visible) return;
+      if (placed.has(key)) return;
+      placed.add(key);
       if (p.walking) {
         const lane = crowd.pass(p.x + origin, p.y, p.heading, x, y, (X,Y) => indoorOpen(level,X,Y));
         p = { ...p, x: lane.x - origin, y: lane.y };
       }
       crowd.add(p.x + origin, p.y);
+      if (!inView(p.x + origin, p.y, ground)) return;
+      let a = pool.get(key);
+      if (!a) {
+        a = actor(people, scene, contact, kind, index);
+        pool.set(key, a);
+      }
       a.place(p, origin, ground, time, phase.teaching);
     }
     const plan = layoutAt(wing, level);
