@@ -523,9 +523,10 @@ class WalkFit(NamedTuple):
     toe: float
     heel: float
     sway: float
+    community: bool = False
 
 
-def student_walk(rest, pelvis, phase, fit):
+def fitted_walk(rest, pelvis, phase, fit):
     """Match the source clip's torso to a lower swing and a rolling foot plant."""
     def smooth(t):
         t = min(1, max(0, t))
@@ -552,8 +553,13 @@ def student_walk(rest, pelvis, phase, fit):
         # The hand on the advancing leg's side swings back.
         wave = math.cos(math.tau * (t + .025))
         upper, lower, hand = [name + "_" + side for name in ("upperarm", "lowerarm", "hand")]
-        rotations[upper] = point(rest, upper, lower, (sign*.21, .08+.33*wave, -1))
-        rotations[lower] = point(rest, lower, hand, (-sign*.055, -.22+.36*wave, -1))
+        if fit.community:
+            rotations[upper] = point(rest, upper, lower, (sign*.231, .085+.24*wave, -1))
+            rotations[lower] = point(rest, lower, hand, (-sign*.065, -.21+.23*wave, -1))
+            rotations[hand] = point(rest, hand, None, (-sign*.035, -.12+.20*wave, -1))
+        else:
+            rotations[upper] = point(rest, upper, lower, (sign*.21, .08+.33*wave, -1))
+            rotations[lower] = point(rest, lower, hand, (-sign*.055, -.22+.36*wave, -1))
     return rotations
 
 
@@ -613,13 +619,16 @@ def bake(src, rig, act, name, k, shift=0, stance=None, walk_fit=None):
             if walk_fit and walk_fit.sway < 1 and b.name in TORSO:
                 if b.name in ("root", "pelvis"):
                     head.x *= walk_fit.sway
+                    if walk_fit.community and b.name == "pelvis":
+                        # Two low points per cycle, at the heel strikes used in fitted_walk.
+                        head.z = rest[b.name].translation.z - .018 - .012*math.cos(2*math.tau*(i/n-.18))
                 base = rest[b.name].to_quaternion()
                 rot = base.slerp(rot.to_quaternion(), walk_fit.sway).to_matrix().to_4x4()
             if stance and b.name in reference:
                 rot = (sp.to_3x3() @ reference[b.name]).to_4x4() @ rot
             pose[b.name] = Matrix.Translation(head) @ rot
             if walk_fit and b.name == "pelvis":
-                rotations = student_walk(rest, pose[b.name], i / n, walk_fit)
+                rotations = fitted_walk(rest, pose[b.name], i / n, walk_fit)
         if PANELS[0] in rest:
             skirt_pose(pose, rest)
         for b in rig.data.bones:
@@ -728,10 +737,16 @@ def main():
         lift = 0.03 if name == "run" else 0.012
         shift = 0 if name == "idle" else landing(src, acts[name], lift)
         walk_fit = None
-        if role in STUDENT_GAITS and name == "walk":
-            cycle, sway = STUDENT_GAITS[role]
+        if name == "walk" and (community or role in STUDENT_GAITS):
+            # Community walkers travel at 1.18 m/s. Scale the step to stature,
+            # retaining only a small amount of the source clip's hip rotation.
+            if community:
+                cycle = .69*h
+                sway = .24 if dict(CLIPS)[name] == "walk-female.glb" else .78
+            else:
+                cycle, sway = STUDENT_GAITS[role]
             sole = [v.co.y for v in mesh.data.vertices if v.co.z < .04 * h]
-            walk_fit = WalkFit(cycle, min(sole), max(sole), sway)
+            walk_fit = WalkFit(cycle, min(sole), max(sole), sway, community)
         feet = bake(src, rig, acts[name], name, k, shift, stance if name == "idle" else None, walk_fit)
         if name != "idle":
             strides[name] = walk_fit.stride if walk_fit else stride(feet, lift)
