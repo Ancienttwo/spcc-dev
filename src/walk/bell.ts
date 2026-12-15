@@ -14,7 +14,6 @@ export class SchoolBell {
       this.output = ctx.createGain();
       this.output.connect(ctx.destination);
       this.stepGain = ctx.createGain();
-      this.stepGain.gain.value = 10 ** (-10 / 20);
       this.stepGain.connect(this.output);
       void this.loadSteps(ctx).catch((error) => globalThis.reportError(error));
     }
@@ -64,6 +63,7 @@ export class SchoolBell {
     this.nextStep[side] = (pair + 1) % 3;
     const source = ctx.createBufferSource();
     source.buffer = this.steps;
+    this.stepGain.gain.value = 10 ** ((indoor ? -10 : -13) / 20);
     source.connect(this.stepGain);
     source.start(0, slot * 0.25, 0.24);
   }
