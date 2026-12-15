@@ -1,6 +1,6 @@
 // All solid furniture uses the footprint from the same plan as the player's collision tests.
 import * as T from 'three';
-import { HALF_HALL, HALF_WIDTH } from '../../../src/walk/interior.ts';
+import { DESK_SEAT_OFFSET, HALF_HALL, HALF_WIDTH } from '../../../src/walk/interior.ts';
 
 export function furnish(plan, kit) {
   const { solid, box, round, sign, picture, painted, shadow, green, ivory, oak, trim, brass } = kit;
@@ -109,7 +109,7 @@ export function furnish(plan, kit) {
         box(x, y + 0.23, 0.76, w, 0.61, 0.07, honey);
         box(x, y + 0.23, 0.62, w - 0.09, 0.52, 0.2, oak);
         legs(x, y + 0.23, w, 0.55, 0.6, iron);
-        seat(x, y - 0.32, 0.43, 0.4);
+        seat(x, y - DESK_SEAT_OFFSET, 0.43, 0.4);
         book(x - 0.24, y + 0.18, 0.815, Math.round(Math.abs(x * 3 + y)));
         break;
       case 'shelf':

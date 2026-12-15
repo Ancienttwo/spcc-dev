@@ -1,5 +1,6 @@
 import { useRef } from "react";
 import { Credits, Destinations, Icon, Panel, useLanguage } from "./Campus";
+import { Classroom } from "./Classroom";
 import { siteCopy } from "./site";
 import {
   bridgeAt,
@@ -212,8 +213,19 @@ function TramControls({
 export function WalkPage() {
   const canvas = useRef<HTMLCanvasElement>(null);
   const { lang, en } = useLanguage();
-  const { stage, spots, start, teleport, current, place, takePassage, turnAround } =
-    useWalk(canvas);
+  const {
+    stage,
+    spots,
+    start,
+    teleport,
+    current,
+    place,
+    takePassage,
+    turnAround,
+    dialog,
+    sound,
+    toggle,
+  } = useWalk(canvas);
   const home = <a href={en ? "/?lang=en" : "/"}>{en ? "Back to home" : "返回首頁"}</a>;
   return (
     <main className="walk" lang={lang}>
@@ -279,6 +291,14 @@ export function WalkPage() {
                 {home}
               </Panel>
             </div>
+            <Classroom
+              period={place?.period ?? null}
+              en={en}
+              dialog={dialog}
+              action={takePassage}
+              sound={sound}
+              toggle={toggle}
+            />
             {place?.tram && (
               <TramControls teleport={teleport} trip={place.tram} en={en} action={takePassage} />
             )}

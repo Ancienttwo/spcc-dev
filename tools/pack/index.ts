@@ -53,7 +53,17 @@ async function packPeople(raw: string, out: string) {
   await mkdir(join(out, "people"), { recursive: true });
   for (const name of await readdir(dir))
     if (/^spcc_[a-z]+\.glb$/.test(name))
-      await writeFile(join(out, "people", name), await packPerson(join(dir, name)));
+      await writeFile(
+        join(out, "people", name),
+        await packPerson(
+          join(dir, name),
+          name.startsWith("spcc_head")
+            ? "head"
+            : name.startsWith("spcc_teacher")
+              ? "teacher"
+              : "base",
+        ),
+      );
 }
 
 async function copyJson(raw: string, out: string) {

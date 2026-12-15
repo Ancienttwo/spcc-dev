@@ -31,6 +31,7 @@ export type SceneApi = {
     pitch: number,
     student: SceneStudent,
     dt: number,
+    elapsed: number,
   ): void;
   setTram(frame: Tram["frame"]): void;
   tick(dt: number): void;

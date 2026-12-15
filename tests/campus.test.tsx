@@ -1,11 +1,13 @@
 // @vitest-environment happy-dom
-import { act } from "react";
+import { act, createRef } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { walkUrl } from "../src/Campus";
+import { Classroom } from "../src/Classroom";
 import { EntryPage } from "../src/EntryPage";
 import { WalkPage } from "../src/WalkPage";
 import { loadWalk, WalkGrid } from "../src/walk/grid";
+import { SchoolDay } from "../src/walk/schoolDay";
 import { landingSpot } from "../src/walk/useWalk";
 
 vi.mock("../vendor/painted-valley/scene/main_spcc.js", () => ({}));
@@ -127,4 +129,39 @@ it("steers with both thumbs and releases the stick when a touch is cancelled", a
   } finally {
     input.dispose();
   }
+});
+
+it("allows a retry and awards a single star for each lesson", async () => {
+  const day = new SchoolDay();
+  day.startLesson();
+  const dialog = createRef<HTMLDialogElement>();
+  const render = () =>
+    act(() =>
+      root.render(
+        <Classroom
+          period={day.report("main", 3, "main-3-0")}
+          en={false}
+          action={() => dialog.current?.showModal()}
+          dialog={dialog}
+          sound={false}
+          toggle={() => {}}
+        />,
+      ),
+    );
+  await render();
+  const click = async (selector: string) =>
+    act(() => host.querySelector<HTMLButtonElement>(selector)?.click());
+  await click(".lesson-action");
+  expect(dialog.current?.open).toBe(true);
+  await click(".answers button:first-child");
+  expect(host.querySelector("[role=status]")?.textContent).toContain("再試");
+  await click(".answers button:nth-child(2)");
+  expect(host.querySelector(".school-time b")?.textContent).toContain("1");
+  expect(host.querySelectorAll(".answers button:disabled")).toHaveLength(3);
+  dialog.current?.close();
+  day.advance(60);
+  day.startLesson();
+  await render();
+  expect(host.querySelectorAll(".answers button:disabled")).toHaveLength(0);
+  expect(host.querySelector(".school-time b")?.textContent).toContain("1");
 });

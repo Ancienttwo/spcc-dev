@@ -29,7 +29,7 @@ import {
   wishVector,
 } from "./move.ts";
 import { type SceneApi, type SceneStudent, type StudentKind, toThreeZ } from "./sceneApi.ts";
-
+import { type Period, SchoolDay } from "./schoolDay.ts";
 import { streetHeight } from "./streets.ts";
 import { Tram, type TramStatus } from "./tram.ts";
 
@@ -58,10 +58,12 @@ export type Location = {
   passage: Passage | null;
   outside: string;
   tram: TramStatus | null;
+  period: Period | null;
 };
 
 export class Walk {
   private readonly tram = new Tram();
+  private readonly day: SchoolDay;
   private floor: Floor | null = null;
   private outside = "";
   private location?: Location;
@@ -83,7 +85,9 @@ export class Walk {
     private readonly grid: WalkGrid,
     kind: StudentKind,
     private readonly onLocation?: (location: Location) => void,
+    ring?: (teaching: boolean) => void,
   ) {
+    this.day = new SchoolDay(ring);
     this.student = scene.makeStudent(kind);
     this.pos = { X: 0, Y: 0 };
     this.facing = 0;
@@ -97,11 +101,16 @@ export class Walk {
   private report() {
     const room = this.floor !== null ? roomAt(this.floor, this.pos) : null;
     const tram = this.floor === null ? this.tram.report(this.pos) : null;
+    const period =
+      this.floor === null || !room
+        ? null
+        : this.day.report(wingAt(this.pos.X), this.floor, room.id);
     const passage = passageAt(this.floor, this.pos);
     if (
       this.location?.room === room &&
       this.location.floor === this.floor &&
       this.location.tram === tram &&
+      this.location.period === period &&
       this.location.passage === passage &&
       this.location.outside === this.outside
     )
@@ -113,6 +122,7 @@ export class Walk {
       floor: this.floor,
       outside: this.outside,
       tram,
+      period,
     };
     this.onLocation?.(this.location);
   }
@@ -125,6 +135,11 @@ export class Walk {
   }
 
   takePassage(destination?: number) {
+    if (this.location?.period?.classroom) {
+      this.day.startLesson();
+      this.report();
+      return;
+    }
     if (this.location?.tram) {
       this.tram.action(destination);
       if (this.tram.riding) this.student.hide();
@@ -165,6 +180,7 @@ export class Walk {
 
   /** one frame: read the player (or the move given), walk, pose, place the camera, draw */
   update(dt: number, ask?: MoveInput) {
+    if (this.floor !== null) this.day.advance(dt);
     const turn = this.input?.takeTurn(dt);
     this.tram.advance(dt);
     this.scene.setTram(this.tram.frame);
@@ -242,6 +258,7 @@ export class Walk {
         this.orbit.pitch,
         this.student,
         dt,
+        this.day.elapsed,
       );
       return;
     }

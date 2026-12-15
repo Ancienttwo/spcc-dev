@@ -42,6 +42,7 @@ type Use =
 type Space = Place & { use: Use };
 export type Room = Space & { side: number; center: number };
 
+export const DESK_SEAT_OFFSET = 0.32;
 export const HALF_HALL = 2.4;
 export const HALF_WIDTH = 10.4;
 export const LENGTH = 18;

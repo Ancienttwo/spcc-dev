@@ -116,13 +116,30 @@ For an already rigged Tripo export, keep its skin and set the root to the intend
 Use an embedded base colour texture and put the file at `data/build/scene/people/spcc_mother.glb`
 for the mother, or use the corresponding name from the table. The loader accepts Blender suffixes
 such as `idle.001`. Students need all three actions and parents can use just an idle animation.
-Check the orientation, foot height and root movement in the walk after packing. The packer preserves
-the texture, so resize it before packing if the people group is over budget.
+Check the orientation, foot height and root movement in the walk after packing. The packer resizes character textures to WebP and simplifies classroom assets.
 
 The Tripo source meshes and the rigged models are in `assets/people/` (see its README; check Tripo's terms
 before the repo goes public). The pack step serves whatever is in `data/build/scene/people/` as `people/`, so
 copy `assets/people/rigged/*.glb` there; without them the walk draws the stand-in student from PR 5. The
 principal and the parents stand at the MacDonnell Road front gate.
+
+### Tripo Studio classroom batch
+
+The prepared classroom GLBs are checked in. To reproduce them from the separately
+archived 16 named Studio GLBs, extract the archive to `data/raw/studio/` and run
+the following from the repository root with the Blender Python environment above.
+
+```sh
+PYTHON=python3 node tools/characters/studio.mjs data/raw/studio data/build/studio assets/people/rigged
+mkdir -p data/build/scene/people
+cp assets/people/rigged/*.glb data/build/scene/people/
+bun tools/pack/index.ts data/build/scene public/scene
+```
+
+The batch script decodes meshopt and turns the +X-facing models to +Z. Individual
+neck cuts and pivots fit each head to a uniform. Recalibrate these values for new
+exports. Teachers use a dedicated stance, idle clip and live classroom gestures.
+The four teachers and twelve heads share the existing people budget with the original rigs.
 
 ## Download budget
 
@@ -135,7 +152,7 @@ The pack step fails if the scene is over the budget in the implementation plan:
 | Terrain                                                 | 3 MB  |
 | School, tram, trees, walk grid                          | 3 MB  |
 | Packed interior assets (2 MB per building)              | 8 MB  |
-| People (two students, the principal, two parents)       | 4 MB  |
+| People (playable rigs, gate figures and classroom cast) | 4 MB  |
 | Everything loaded before you can walk                   | 15 MB |
 | Everything                                              | 45 MB |
 
