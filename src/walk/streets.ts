@@ -163,23 +163,87 @@ export function roadOpening(p: Section["a"]) {
   return 0;
 }
 
-// Match the straight guard rails and their gaps at the shared crossing nodes.
-const roadside = sections
-  .filter((s) => s.carriageway)
-  .map((s) => ({
-    ...flight(s),
-    startGap: roadOpening(s.a),
-    endGap: roadOpening(s.b),
-  }));
-export function clearsRoadRail(x: number, y: number) {
-  for (const { a, dx, dy, width, length, startGap, endGap } of roadside) {
-    const along = (x - a.x) * dx + (y - a.y) * dy;
-    if (along < -0.2 || along > length + 0.2) continue;
-    const offset = (x - a.x) * dy - (y - a.y) * dx;
-    if (Math.abs(Math.abs(offset) - (width / 2 - 0.1)) >= 0.28) continue;
-    const side = Math.sign(offset);
-    if ((along < 1.2 && startGap === side) || (along > length - 1.2 && endGap === side)) continue;
-    return false;
+// Renderer and collision share the same end gaps, including the back gate.
+export function railSpan(s: Section, side: number) {
+  const start = hasRailing(s, side, true),
+    end = hasRailing(s, side, false);
+  if (!start && !end) return;
+  const lo = start ? 0 : 1.4,
+    hi = s.length - s.inset - s.outset - (end ? 0 : 1.4);
+  if (hi > lo) return { lo, hi, offset: side * (s.width / 2 - 0.1) };
+}
+
+type XY = [number, number];
+export function landingOutline({ x, y, radius, mouths }: Junction) {
+  const point = (a: number, r = radius): XY => [x + r * Math.cos(a), y + r * Math.sin(a)];
+  const edges = mouths.map(({ angle, half, trim, section, start }) => {
+    function end(sign: number) {
+      const a = angle + sign * Math.atan2(half, trim),
+        inward = angle + (sign * Math.PI) / 2;
+      const [u, w] = point(a);
+      const xy: XY = [u - 0.1 * Math.cos(inward), w - 0.1 * Math.sin(inward)];
+      return { angle: a, xy, rail: hasRailing(section, start ? -sign : sign, start) };
+    }
+    return { right: end(-1), left: end(1) };
+  });
+  const rim: XY[] = [];
+  const rails: { from: XY; to: XY; postStart: boolean; postEnd: boolean }[] = [];
+  for (const [i, { right, left }] of edges.entries()) {
+    if (!i) rim.push(point(right.angle));
+    rim.push(point(left.angle));
+    const next = edges[(i + 1) % edges.length]?.right;
+    if (!next) throw new Error("Missing landing approach");
+    const turn = (next.angle - left.angle + Math.PI * 2) % (Math.PI * 2);
+    const n = Math.ceil(turn / 0.29);
+    let from = left.xy;
+    for (let j = 1; j <= n; j++) {
+      const angle = left.angle + (turn * j) / n;
+      const to = j === n ? next.xy : point(angle, radius - 0.1);
+      rim.push(point(angle));
+      if ((left.rail && next.rail) || mouths.length > 2) {
+        rails.push({
+          from,
+          to,
+          postStart: j === 1 && !left.rail,
+          postEnd: j === n ? !next.rail : j % 3 === 0 || j === Math.ceil(n / 2),
+        });
+      }
+      from = to;
+    }
+  }
+  return { rim, rails };
+}
+
+function railSegments() {
+  const lines: { x: number; y: number; dx: number; dy: number; length: number }[] = [];
+  function add([x, y]: XY, [u, v]: XY) {
+    const length = Math.hypot(u - x, v - y);
+    if (length > 0) lines.push({ x, y, dx: (u - x) / length, dy: (v - y) / length, length });
+  }
+  for (const s of allSections) {
+    const { a, dx, dy } = flight(s);
+    for (const side of [-1, 1]) {
+      const span = railSpan(s, side);
+      if (!span) continue;
+      const endpoint = (d: number): XY => [
+        a.x + d * dx + span.offset * dy,
+        a.y + d * dy - span.offset * dx,
+      ];
+      add(endpoint(span.lo), endpoint(span.hi));
+    }
+  }
+  for (const node of landings) for (const { from, to } of landingOutline(node).rails) add(from, to);
+  return lines;
+}
+const rails = railSegments();
+
+export function clearsRail(x: number, y: number) {
+  for (const r of rails) {
+    const u = x - r.x,
+      v = y - r.y;
+    if (Math.abs(u) > r.length + 0.28 || Math.abs(v) > r.length + 0.28) continue;
+    const t = Math.max(0, Math.min(r.length, u * r.dx + v * r.dy));
+    if ((u - t * r.dx) ** 2 + (v - t * r.dy) ** 2 < 0.28 ** 2) return false;
   }
   return true;
 }

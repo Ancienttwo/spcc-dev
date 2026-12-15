@@ -49,15 +49,27 @@ it("gives adjacent classes distinct pupils without editing the playable uniform 
 
 it("shows both teachers and animates their arms even without parent assets", async () => {
   const scene = new Group();
-  const update = schoolLife(scene, await loadCast(faculty), new Mesh(), new Crowd());
-  const camera = new PerspectiveCamera();
-  update(4, 0, 4, 32, false, camera);
+  const crowd = new Crowd();
+  let visible = true;
+  const update = schoolLife(scene, await loadCast(faculty), new Mesh(), crowd, () => visible);
+  crowd.begin(4);
+  update(4, 0, 4, 32, false);
   expect(scene.children.filter((o) => o.visible)).toHaveLength(2);
   const pose = () =>
     scene.children.map((o) => o.getObjectByName("lowerarm_r").quaternion.toArray());
   const before = pose();
-  update(4, 0, 4, 33, false, camera);
+  crowd.begin(4);
+  update(4, 0, 4, 33, false);
   expect(pose()).not.toEqual(before);
+  visible = false;
+  crowd.begin(4);
+  update(4, 0, 4, 34, false);
+  expect(scene.children.some((o) => o.visible)).toBe(false);
+  expect(crowd.clear(4, { X: 6.4, Y: 7 }, 6.4, 8.16)).toBe(false);
+  visible = true;
+  crowd.begin(4);
+  update(4, 0, 4, 35, false);
+  expect(scene.children.filter((o) => o.visible)).toHaveLength(2);
 });
 
 it("keeps community members on the correct floors, paths and stair surfaces", async () => {

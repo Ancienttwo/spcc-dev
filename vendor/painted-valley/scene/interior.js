@@ -353,7 +353,7 @@ export function interiorView(renderer,people,nearbyPeople,crowd) {
   scene.add(sun);
   const floors = new Map();
   const camera = new T.PerspectiveCamera(72, 1, 0.045, 70);
-  let core, gym;
+  let core, coreSigns, gym;
   function show(wing, n) {
     const key = wing + n;
     let group = floors.get(key);
@@ -427,12 +427,23 @@ export function interiorView(renderer,people,nearbyPeople,crowd) {
   );
   contact.rotation.x = -Math.PI / 2;
   scene.add(contact);
-  const updateLife=schoolLife(scene,people,contact,crowd);
+  // A conservative whole-body box includes swinging hands, seated legs and the
+  // contact shadow. Individual skinned meshes cannot use their bind-pose bounds.
+  const frustum = new T.Frustum();
+  const projection = new T.Matrix4();
+  const body = new T.Box3();
+  function inView(x, y, h) {
+    body.min.set(x - .8, h - .1, -y - .8);
+    body.max.set(x + .8, h + 2.1, -y + .8);
+    return frustum.intersectsBox(body);
+  }
+  const updateLife = schoolLife(scene, people, contact, crowd, inView);
   function draw(level, x, y, heading, pitch, student, dt,elapsed) {
     enter(student);
 
     if (!core) {
       core = model(0x366154, circulation);
+      coreSigns = core.children.filter(o => o.material.map);
       scene.add(core);
     }
     const wing = wingAt(x);
@@ -511,6 +522,11 @@ export function interiorView(renderer,people,nearbyPeople,crowd) {
     } else shoulder = 0;
     const eyeLevel = nextLevel(level, player, eye);
     const eyeFloor = insideHeight(eyeLevel, eye);
+    // The shared stairwell contains both wings at every height. Only signs
+    // on the occupied and adjoining storeys can be seen through the slabs.
+    const low = Math.min(feet, eyeFloor) - buildings.main.rise;
+    const high = Math.max(feet, eyeFloor) + 2 * buildings.main.rise;
+    for (const sign of coreSigns) sign.visible = sign.position.y >= low && sign.position.y <= high;
     // With very little space behind the player, look down toward the body
     // rather than framing an empty room above the back of the head.
     const close = 1 - T.MathUtils.smoothstep(Math.hypot(distance, shoulder), 0.35, 2.1);
@@ -528,9 +544,11 @@ export function interiorView(renderer,people,nearbyPeople,crowd) {
     camera.position.set(eye.X, eyeFloor + height, -eye.Y);
     const ahead = 0.72 - 0.22 * close;
     camera.lookAt(x + sin * ahead, feet + 1.28 - pitch * (1.16 - close) - 0.22 * close, -y - cos * ahead);
+    camera.updateMatrixWorld();
+    frustum.setFromProjectionMatrix(projection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
     crowd.begin(level);
     updateLife(level,x,y,elapsed,portrait);
-    nearbyPeople(scene,camera,dt,level,x,y,contact);
+    nearbyPeople(scene, camera, dt, level, x, y, contact, true, inView);
     renderer.info.reset();
     renderer.setRenderTarget(null);
     renderer.render(scene, camera);

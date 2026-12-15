@@ -5,7 +5,7 @@ import { type WalkGrid as Grid, loadWalk, WalkGrid, type WalkHeader } from "../s
 import { continuousGround, slide } from "../src/walk/move";
 import { clearPaths } from "../src/walk/pathClearance";
 import {
-  clearsRoadRail,
+  clearsRail,
   flight,
   landings,
   parkSections,
@@ -168,10 +168,32 @@ describe("Given the walk grid kept in the repo", () => {
       expect(continuousGround({ X: a.x, Y: a.y }, b.x, b.y, ground), section.name).toBe(true);
     }
   });
+  it("rejects a steep bank over a full probe without stepping over a narrow dip", () => {
+    const start = { X: 0, Y: 0 };
+    for (const length of [0.25, 0.27, 0.36, 0.5]) {
+      expect(continuousGround(start, length, 0, (x) => -1.3 * x)).toBe(false);
+      expect(continuousGround(start, 0, length, (_, y) => 0.71 * y)).toBe(true);
+    }
+    expect(continuousGround(start, 0.25, 0, (x) => (x > 0.08 && x < 0.2 ? -0.45 : 0))).toBe(false);
+  });
+  it("blocks rails on the lake, landing bends and garden stairs while keeping the paths open", () => {
+    expect(clearsRail(385, 216.4)).toBe(false);
+    expect(clearsRail(385, 212.6)).toBe(true);
+    expect(clearsRail(243, 121.32)).toBe(false);
+    expect(clearsRail(218.7, 85.2)).toBe(false);
+    for (const { a, b, length, name } of [...sections, ...parkSections]) {
+      const steps = Math.ceil(length / 0.12);
+      for (let i = 0; i <= steps; i++) {
+        const x = a.x + ((b.x - a.x) * i) / steps,
+          y = a.y + ((b.y - a.y) * i) / steps;
+        if (!clearsRail(x, y)) throw new Error(`Rail blocks ${name} at ${x}, ${y}`);
+      }
+    }
+  });
   it("leaves Kennedy Road crossings open and joins the garden stairs to solid ground", () => {
-    expect(clearsRoadRail(34, 81)).toBe(false);
-    expect(clearsRoadRail(40, 77.3)).toBe(true);
-    expect(clearsRoadRail(170, 87.7)).toBe(true);
+    expect(clearsRail(34, 81)).toBe(false);
+    expect(clearsRail(40, 77.3)).toBe(true);
+    expect(clearsRail(170, 87.7)).toBe(true);
     const n = 31,
       heights = new Float32Array(n * n).fill(-15);
     clearPaths(
