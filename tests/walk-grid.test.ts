@@ -2,9 +2,16 @@ import { readFileSync } from "node:fs";
 import { gunzipSync, gzipSync } from "node:zlib";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { type WalkGrid as Grid, loadWalk, WalkGrid, type WalkHeader } from "../src/walk/grid";
-import { slide } from "../src/walk/move";
+import { continuousGround, slide } from "../src/walk/move";
 import { clearPaths } from "../src/walk/pathClearance";
-import { flight, landings, parkSections, sections, streetHeight } from "../src/walk/streets";
+import {
+  clearsRoadRail,
+  flight,
+  landings,
+  parkSections,
+  sections,
+  streetHeight,
+} from "../src/walk/streets";
 import { Tram } from "../src/walk/tram";
 
 type Check = { at: [number, number]; why: string; joins?: string };
@@ -147,6 +154,44 @@ describe("Given the walk grid kept in the repo", () => {
     expect(surface).toBeLessThan(flightEdge - 0.09);
     expect(map[(16 * n + 15) * 4 + 1]).toBe(0);
     expect(heights[n * n - 1]).toBe(-17);
+  });
+
+  it("stops at Kennedy Road’s raised edge even when the neighbouring grid cell is open", () => {
+    const deck = { X: 34, Y: 81 },
+      bank = { X: 34, Y: 81.5 };
+    const ground = (x: number, y: number) => streetHeight(x, y) ?? -16.32;
+    expect(grid.walkable(bank.X, bank.Y)).toBe(true);
+    expect(continuousGround(deck, bank.X, bank.Y, ground)).toBe(false);
+    expect(continuousGround(bank, deck.X, deck.Y, ground)).toBe(false);
+    for (const section of [...sections, ...parkSections]) {
+      const { a, b } = flight(section);
+      expect(continuousGround({ X: a.x, Y: a.y }, b.x, b.y, ground), section.name).toBe(true);
+    }
+  });
+  it("leaves Kennedy Road crossings open and joins the garden stairs to solid ground", () => {
+    expect(clearsRoadRail(34, 81)).toBe(false);
+    expect(clearsRoadRail(40, 77.3)).toBe(true);
+    expect(clearsRoadRail(170, 87.7)).toBe(true);
+    const n = 31,
+      heights = new Float32Array(n * n).fill(-15);
+    clearPaths(
+      { heights, map: new Uint8Array(n * n * 4) },
+      { extent: n, extentRes: n, centre: [220, -84 + 140] },
+    );
+    const ground = (x: number, y: number) =>
+      streetHeight(x, y) ?? Number(heights[15 * n + 15 + Math.round(x - 220)]);
+    expect(continuousGround({ X: 219, Y: 84 }, 221, 84, ground)).toBe(true);
+    expect(continuousGround({ X: 221, Y: 84 }, 219, 84, ground)).toBe(true);
+  });
+  it("levels the courtyard spawn while keeping the far hillside untouched", () => {
+    const n = 31,
+      heights = Float32Array.from({ length: n * n }, (_, i) => Math.floor(i / n));
+    clearPaths(
+      { heights, map: new Uint8Array(n * n * 4) },
+      { extent: n, extentRes: n, centre: [-10, 138] },
+    );
+    for (let j = 12; j <= 18; j++) expect(heights[j * n + 15]).toBe(15);
+    expect(heights[28 * n + 15]).toBe(28);
   });
 
   it("When a blocked point is checked, Then no student can stand there", () => {

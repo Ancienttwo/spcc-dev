@@ -63,6 +63,11 @@ the sports facilities and their placement are invented. No additional GLB build 
 ## Hong Kong Park
 
 `data/walk/park.json` locates the lake, terraces, conservatory and paths in site coordinates.
+The stair connection east of the Kennedy Road junction is an imagined route.
+Its `groundExit` marks the final level section. The grid leaves its far end open
+and the terrain bake blends the apron into the hillside. Rebuild the walk grid
+when changing the section endpoints, as the landing radii depend on all branches.
+
 The scene builder grades the basin and terraces, clears corridors and replaces the solid
 conservatory shell. The walk grid and rendered surfaces use the same profiles.
 `scene/landings.py` sizes a level landing wherever two or more sections meet. The terrain

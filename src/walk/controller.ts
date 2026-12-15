@@ -20,6 +20,7 @@ import {
 } from "./interior.ts";
 import {
   approach,
+  continuousGround,
   headingOf,
   type MoveInput,
   type Pos,
@@ -31,7 +32,7 @@ import {
 } from "./move.ts";
 import { type SceneApi, type SceneStudent, type StudentKind, toThreeZ } from "./sceneApi.ts";
 import { type Period, SchoolDay } from "./schoolDay.ts";
-import { streetHeight } from "./streets.ts";
+import { clearsRoadRail, streetHeight } from "./streets.ts";
 import { Tram, type TramStatus } from "./tram.ts";
 
 const TURN_RATE = 10; // how fast the student turns to face where they walk
@@ -250,7 +251,11 @@ export class Walk {
           {
             walkable: (x, y) =>
               this.scene.crowd.clear(level, this.pos, x, y) &&
-              (level === null ? this.grid.walkable(x, y) : reachable(level, this.pos, x, y)),
+              (level === null
+                ? this.grid.walkable(x, y) &&
+                  clearsRoadRail(x, y) &&
+                  continuousGround(this.pos, x, y, this.ground)
+                : reachable(level, this.pos, x, y)),
           },
           this.pos,
           dX,

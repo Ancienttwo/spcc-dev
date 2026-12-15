@@ -1,5 +1,6 @@
+import grid from "../../data/walk/grid.json";
 import { toThreeZ } from "./sceneApi";
-import { flight, landings, parkSections, sections } from "./streets";
+import { flight, landings, parkSections, roadOpening, sections } from "./streets";
 
 // The field first interpolates height texels onto a camera-relative one-metre
 // grid, then interpolates those triangles. Cut to the flight plane under
@@ -48,9 +49,58 @@ export function clearPaths(
         }
       }
   }
+  // Blend a flat walking area back into the sampled hillside. At a deck exit
+  // the last riser's cutting plane would otherwise extend beyond the landing.
+  function grade(
+    x: number,
+    y: number,
+    radius: number,
+    blend: number,
+    aspect: number,
+    target?: number,
+  ) {
+    const col = Math.round((x - west) / cell),
+      row = Math.round((north - y) / cell);
+    if (col < 0 || col >= n || row < 0 || row >= n) return;
+    const level = target ?? heights[col + row * n];
+    if (level === undefined) return;
+    const span = Math.ceil(((radius + blend) * aspect) / cell);
+    for (let j = Math.max(0, row - span); j <= Math.min(n - 1, row + span); j++) {
+      for (let i = Math.max(0, col - span); i <= Math.min(n - 1, col + span); i++) {
+        const r = Math.hypot((west + i * cell - x) / aspect, north - j * cell - y);
+        const t = Math.max(0, (r - radius) / blend);
+        const k = j * n + i,
+          h = heights[k];
+        if (h !== undefined && t < 1) heights[k] = level + (h - level) * t * t * (3 - 2 * t);
+      }
+    }
+  }
+  const courtyard = grid.spots.find((s) => s.id === "courtyard")?.at;
+  if (courtyard?.[0] === undefined || courtyard[1] === undefined)
+    throw new Error("Missing courtyard");
+  grade(courtyard[0], courtyard[1], 3.5, 6, 1.3);
   for (const s of [...sections, ...parkSections]) {
     const { a, b, length, dx, dy, width } = flight(s);
-    cut(a.x, a.y, a.h, width / 2, dx, dy, length, (b.h - a.h) / length);
+    const slope = (b.h - a.h) / length;
+    cut(a.x, a.y, a.h, width / 2, dx, dy, length, slope);
+    if (s.carriageway) {
+      const offset = (width + s.carriageway) / 2;
+      cut(
+        s.a.x + dy * offset,
+        s.a.y - dx * offset,
+        a.h - 0.08,
+        s.carriageway / 2,
+        dx,
+        dy,
+        s.length,
+        slope,
+      );
+    }
   }
   for (const { x, y, h, radius } of landings) cut(x, y, h, radius);
+  for (const node of landings)
+    if (roadOpening(node) === -1) grade(node.x, node.y + node.radius, 2.6, 3, 1, node.h - 0.12);
+  for (const { groundExit, b, width } of parkSections) {
+    if (groundExit) grade(b.x, b.y, width, 2, 1, b.h - 0.09);
+  }
 }

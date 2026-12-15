@@ -158,6 +158,8 @@ def build(scene, walk_dir):
         if path['name']=='Lakeside': continue
         line = [p[:2] for p in path['line']]
         if path['name']=='Valley entrance': line=line[1:]
+        # Keep the level apron open at the garden end of the fenced flight.
+        if path.get('groundExit'): line=line[:-1]
         ok &= ~near_line(line,X,Y,path['width']/2+1)
     ok &= ~((X>=play['x']) & (X<=play['x']+15) & (Y>play['y']-5) &
             (Y<play['y']+(play['levels']-1)*play['spacing']+5))

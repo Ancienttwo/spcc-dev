@@ -27,6 +27,26 @@ function clear(grid: WalkSurface, X: number, Y: number, dX: number, dY: number):
   return grid.walkable(X, Y) && grid.walkable(X + (dX / len) * PROBE, Y + (dY / len) * PROBE);
 }
 
+// The occupancy grid can join a raised walkway to the hillside beneath it.
+// Sample both sides of the deck edge even on a long frame or a diagonal step.
+export function continuousGround(
+  from: Pos,
+  X: number,
+  Y: number,
+  ground: (x: number, y: number) => number,
+) {
+  const dx = X - from.X,
+    dy = Y - from.Y;
+  const steps = Math.ceil(Math.hypot(dx, dy) / 0.16);
+  let previous = ground(from.X, from.Y);
+  for (let i = 1; i <= steps; i++) {
+    const height = ground(from.X + (dx * i) / steps, from.Y + (dy * i) / steps);
+    if (Math.abs(height - previous) > 0.26) return false;
+    previous = height;
+  }
+  return true;
+}
+
 /** moves pos by the wish for dt seconds; if the way is shut it slides along X or Y instead */
 export function step(grid: WalkSurface, pos: Pos, wish: Pos, run: boolean, dt: number): Pos {
   const v = (run ? RUN_SPEED : WALK_SPEED) * dt;
