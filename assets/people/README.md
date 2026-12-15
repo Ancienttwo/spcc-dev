@@ -19,7 +19,10 @@ in the People table of `tools/README.md`.
 
 ## Classroom cast
 
-The game builds independent teacher meshes in `vendor/painted-valley/scene/cast.js`.
+The 2026-12-15 Tripo Studio H3.5 batch adds four full-body teacher rigs
+(`spcc_teacher*.glb`) and twelve static head meshes (`spcc_head*.glb`) in `rigged/`.
+The original Studio exports are archived separately as `Tripo-Studio-SPCC-16.zip`.
+Use the Studio batch instructions in `tools/README.md` to refit the originals.
 The two student GLBs also provide the animated uniforms for classmates. Their head
 and hair surfaces must remain disconnected from the uniform after welding UV seams.
 Run `bun run test tests/campus-cast.test.js` and inspect the packed rigs in the classroom

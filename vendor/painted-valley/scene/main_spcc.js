@@ -14,6 +14,7 @@ import { coreFragment, growTree, leafFragment, leafTexture, leafVertex, woodFrag
 import { culmFragment, growBamboo, growColumn, growLotus, growTiered, growWillow, narrowLeafTexture } from './forms.js';
 import { createRiver } from './water.js';
 import { addFootprint, heightAt, paint, setZones, START, zoneAt } from './world.js';
+import { castAssets } from './cast.js';
 import { gateTraffic } from './schoolLife.js';
 import { interiorView } from './interior.js';
 import { clearPaths } from '../../../src/walk/pathClearance.ts';
@@ -983,7 +984,7 @@ function makeDrawnStudent(kind) {
 // spcc-dev people: the Tripo people, rigged by tools/characters/rig_m2m.py on the Mesh2Motion skeleton (CC0) with
 // its idle, walk and run clips; each glb's scene extras give the metres one walk and one run cycle cover. They face +z in their own frame and are painted with the
 // buildings' two-tone shader plus skinning. They stay off the sun layer: they cast simple ground shadows instead.
-const PEOPLE = ['boy', 'girl', 'principal', 'father', 'mother'];
+const PEOPLE = ['boy', 'girl', 'principal', 'father', 'mother', ...castAssets];
 Object.assign(INK, { m_person_boy: 0.358, m_person_girl: 0.384, m_person_principal: 0.41, m_person_father: 0.436, m_person_mother: 0.462 });
 const served = new Set(((await (await fetch(base + 'manifest.json')).json()).files ?? []).map((f) => f.path));
 await Promise.all(
@@ -992,8 +993,8 @@ await Promise.all(
   }),
 );
 mark('people');
-function personMaterial(name,map,skinned=true){
-  return celFor({ name: 'm_person_' + name, map, color: new THREE.Color(1, 1, 1) }, 0, skinned);
+function personMaterial(name,map,skinned=true,color=new THREE.Color(1,1,1)){
+  return celFor({ name: 'm_person_' + name, map, color }, 0, skinned);
 }
 const updateGate=gateTraffic(people,scene,field,personMaterial);
 const mixers = [];

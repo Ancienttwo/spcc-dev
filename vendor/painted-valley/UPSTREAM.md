@@ -35,6 +35,5 @@ packed centreline. The generated tram GLB contains only the track bed.
 It shares the geometry batching and bilingual signs in `scene/scenery.js` with the tram.
 
 `scene/schoolLife.js` animates pupils and teachers using the timetable and aisle routes
-in `src/walk/schoolDay.ts`. `scene/cast.js` builds the four faculty models and the pupils'
-heads. Uniforms share the player rigs and textures with a separate index buffer that
+in `src/walk/schoolDay.ts`. `scene/cast.js` assigns four independently rigged Studio teachers and twelve Studio heads. Uniforms share the player rigs and textures with a separate index buffer that
 excludes the original head. The two parents remain at the gate.

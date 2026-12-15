@@ -1,5 +1,5 @@
 import * as T from 'three';
-import { dressStudent, teacherModel, classCast } from './cast.js';
+import { dressStudent, faculty, classCast } from './cast.js';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
 import { DESK_SEAT_OFFSET, buildings, elevation, layoutAt, wingAt } from '../../../src/walk/interior.ts';
 import { classroomGroup, studentAt, phaseAt } from '../../../src/walk/schoolDay.ts';
@@ -16,7 +16,9 @@ function turn(bone, radians, root) {
   bone.quaternion.premultiply(parentTurn.clone().invert().multiply(axisTurn).multiply(parentTurn));
 }
 
-function actor(source, scene, contact, kind, seed) {
+function actor(people, scene, contact, kind, seed) {
+  const teacher = kind === 'teacher';
+  const source = people[teacher ? faculty[seed] : kind];
   const rig = clone(source.scene);
   const root = new T.Group();
   rig.visible = true;
@@ -30,7 +32,7 @@ function actor(source, scene, contact, kind, seed) {
     o.material = new T.MeshLambertMaterial({ map, side: T.DoubleSide });
     o.frustumCulled = false;
   });
-  const scale = dressStudent(rig, kind, seed);
+  const scale = teacher ? 1 : dressStudent(rig, kind, seed, people);
   const shadow = contact.clone();
   shadow.position.set(0, 0.012, 0);
   root.add(rig, shadow);
@@ -84,7 +86,7 @@ function actor(source, scene, contact, kind, seed) {
     const pose = new T.Quaternion().setFromRotationMatrix(new T.Matrix4().makeBasis(across, forward, normal));
     return { bone: bones['hand_' + side], pose };
   });
-  function place(p, origin, ground, time) {
+  function place(p, origin, ground, time, teaching) {
     root.visible = true;
     root.position.set(origin + p.x, ground, -p.y);
     root.rotation.y = Math.PI - p.heading;
@@ -99,6 +101,14 @@ function actor(source, scene, contact, kind, seed) {
         walk.time = ((p.travelled / (scale * rig.userData.walk_stride)) % 1) * walk.getClip().duration;
     }
     mixer.update(0);
+    if (teacher) {
+      const t = time + seed * 1.71;
+      const wave = teaching ? 0.5 + 0.5 * Math.sin(t * 1.24) : 0;
+      bend('upperarm_r', -0.21 * wave);
+      bend('lowerarm_r', -0.79 * wave);
+      bend('head', teaching ? 0.06 * Math.cos(t * 1.8) : 0.14);
+      return;
+    }
     const sit = p.sit;
     rig.position.y = -(0.347 + (scale - 1) * 0.89) * sit;
     if (sit > 0) {
@@ -137,7 +147,7 @@ export function schoolLife(scene, people, contact) {
     const phase = phaseAt(time);
     function show(kind, p, index) {
       const teacher = kind === 'teacher';
-      if (!teacher && !people[kind]) return;
+      if (!people[teacher ? faculty[index] : kind]) return;
       const key = kind + index;
       if (
         Math.hypot(p.x + origin - x, p.y - y) < 0.48 ||
@@ -146,7 +156,7 @@ export function schoolLife(scene, people, contact) {
         return;
       let a = pool.get(key);
       if (!a) {
-        a = teacher ? teacherModel(index, scene, contact) : actor(people[kind], scene, contact, kind, index);
+        a = actor(people, scene, contact, kind, index);
         pool.set(key, a);
       }
       a.place(p, origin, ground, time, phase.teaching);
@@ -219,7 +229,7 @@ export function gateTraffic(people, scene, field, material) {
         o.frustumCulled = false;
       }
     });
-    const scale = dressStudent(root, name, i + 1, material);
+    const scale = dressStudent(root, name, i + 1, people, material);
     scene.add(root);
     const walk = mixer.clipAction(clip).play();
     walkers.push({ root, mixer, walk, i, scale });

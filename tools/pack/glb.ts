@@ -2,9 +2,22 @@
 // per pixel), welds, optionally simplifies, quantizes and meshopt-compresses (EXT_meshopt_compression,
 // which the walk page's GLTFLoader decodes). People keep their normals: they are smooth and they bend.
 import { type Document, NodeIO, type Transform } from "@gltf-transform/core";
-import { EXTMeshoptCompression, KHRMeshQuantization } from "@gltf-transform/extensions";
-import { dedup, meshopt, prune, quantize, simplify, weld } from "@gltf-transform/functions";
+import {
+  EXTMeshoptCompression,
+  EXTTextureWebP,
+  KHRMeshQuantization,
+} from "@gltf-transform/extensions";
+import {
+  dedup,
+  meshopt,
+  prune,
+  quantize,
+  simplify,
+  textureCompress,
+  weld,
+} from "@gltf-transform/functions";
 import { MeshoptEncoder, MeshoptSimplifier } from "meshoptimizer";
+import sharp from "sharp";
 
 export type Simplify = { ratio: number; error: number };
 
@@ -22,7 +35,7 @@ const dropNormals: Transform = (doc: Document) => {
 async function openGlb() {
   await Promise.all([MeshoptEncoder.ready, MeshoptSimplifier.ready]);
   return new NodeIO()
-    .registerExtensions([EXTMeshoptCompression, KHRMeshQuantization])
+    .registerExtensions([EXTMeshoptCompression, KHRMeshQuantization, EXTTextureWebP])
     .registerDependencies({ "meshopt.encoder": MeshoptEncoder });
 }
 
@@ -36,16 +49,28 @@ export async function packGlb(src: string, simplifyFar?: Simplify): Promise<Uint
   return io.writeBinary(doc);
 }
 
-/** a rigged person (tools/characters/rig_m2m.py): welded, quantized and compressed, skin and clips kept */
-export async function packPerson(src: string): Promise<Uint8Array> {
+/** Keep the playable rigs at full geometry resolution. Classroom meshes share a 4 MB budget. */
+export async function packPerson(
+  src: string,
+  role: "head" | "teacher" | "base" = "base",
+): Promise<Uint8Array> {
   const io = await openGlb();
   const doc = await io.read(src);
+  const size = role === "head" ? 640 : role === "teacher" ? 896 : 1024;
   await doc.transform(
+    textureCompress({ encoder: sharp, targetFormat: "webp", resize: [size, size], quality: 78 }),
     dedup(),
     weld(),
-    prune(),
-    quantize(),
-    meshopt({ encoder: MeshoptEncoder, level: "high" }),
   );
+  if (role !== "base") {
+    await doc.transform(
+      simplify({
+        simplifier: MeshoptSimplifier,
+        ratio: role === "head" ? 0.34 : 0.45,
+        error: role === "head" ? 0.009 : 0.003,
+      }),
+    );
+  }
+  await doc.transform(prune(), quantize(), meshopt({ encoder: MeshoptEncoder, level: "high" }));
   return io.writeBinary(doc);
 }

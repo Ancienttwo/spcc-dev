@@ -243,7 +243,7 @@ def skirt_pose(pose, rest):
         pose[name] = hip @ Matrix.Translation(pivot) @ turn
 
 
-def skin(mesh, rig, T, h, hem):
+def skin(mesh, rig, T, h, hem, faculty):
     p = np.array([v.co for v in mesh.data.vertices])
     seg = {n: (np.array(T[n]), np.array(T[AIM[n]])) for n in DEFORM}
     seg["head"] = (np.array(T["head"]), np.array((0, 0, h)))
@@ -274,6 +274,11 @@ def skin(mesh, rig, T, h, hem):
         W[leg, DEFORM.index("thigh_" + side)] = thigh
         W[leg, DEFORM.index("calf_" + side)] = 1 - thigh
     names = DEFORM
+    # Protect the face and glasses of the Studio teachers during head turns.
+    if faculty:
+        face = z > .831
+        W[face] = 0
+        W[face, DEFORM.index("head")] = 1
     if hem is not None:
         add_panels(rig, T, h)
         names = DEFORM + list(PANELS)
@@ -326,6 +331,9 @@ class Stance(NamedTuple):
 
 
 STANCES = {
+    "teacher": Stance(.165, .03, .006, 0, 0,
+                      ((.19, -.05, -1), (-.52, -.85, -.22), (-.38, -.72, .03)),
+                      ((-.24, -.12, -1), (.16, -.88, -.16), (.1, -.6, .24))),
     "principal": Stance(.146, .018, 0, 0, 0,
                         ((.18, -.34, -1), (-.94, -.91, -.72), (-1, .07, -.64)),
                         ((-.18, -.27, -1), (.91, -.83, -1.01), (1, -.16, -.38))),
@@ -583,7 +591,7 @@ def main():
         pb.matrix_basis = Matrix()
     rig = build(src, ref, T)
     prepare_knees(mesh, h, hem)
-    skin(mesh, rig, T, h, hem)
+    skin(mesh, rig, T, h, hem, role == "teacher")
     sl = src.data.bones["thigh_l"].head_local.z - src.data.bones["foot_l"].head_local.z
     k = (T["thigh_l"].z - T["foot_l"].z) / sl
     strides = {}
@@ -598,9 +606,9 @@ def main():
         feet = bake(src, rig, acts[name], name, k, shift, stance if name == "idle" else None, walk_fit)
         if name != "idle":
             strides[name] = walk_fit.stride if walk_fit else stride(feet, lift)
-    bpy.context.scene["walk_stride"] = round(strides["walk"], 3)
-    bpy.context.scene["run_stride"] = round(strides["run"], 3)
-    print(f"strides: walk {strides['walk']:.3f} m, run {strides['run']:.3f} m per cycle")
+    for name, distance in strides.items():
+        bpy.context.scene[name + "_stride"] = round(distance, 3)
+    print("strides:", strides)
     bpy.data.objects.remove(src)
     for im in bpy.data.images:
         if im.size[0] > tex:
