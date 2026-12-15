@@ -563,7 +563,37 @@ def fitted_walk(rest, pelvis, phase, fit):
     return rotations
 
 
-def bake(src, rig, act, name, k, shift=0, stance=None, walk_fit=None):
+def align_run(pose, side, sign):
+    """Track the knee over the shoe while preserving limb lengths and forward swing."""
+    # Retain part of the lateral swing as weight shifts between feet.
+    knee = pose[f"calf_{side}"].translation.x
+    ankle = pose[f"foot_{side}"].translation.x
+    for joint, child, lane in (("thigh", "calf", sign*.061 + .23*knee),
+                               ("calf", "foot", sign*.055 + .25*ankle)):
+        parent = pose[f"{joint}_{side}"]
+        tip = pose[f"{child}_{side}"]
+        axis = tip.translation - parent.translation
+        target = axis.copy()
+        target.x = lane - parent.translation.x
+        target.normalize()
+        target *= axis.length
+        turn = axis.rotation_difference(target).to_matrix().to_4x4()
+        pose[f"{joint}_{side}"] = Matrix.Translation(parent.translation) @ turn @ parent.to_3x3().to_4x4()
+        delta = target - axis
+        for name in (("calf",) if joint == "thigh" else ()) + ("foot", "ball", "ball_leaf"):
+            pose[f"{name}_{side}"].translation += delta
+
+    # A small outward yaw at stance tapers off as the trailing shoe lifts.
+    ankle = pose[f"foot_{side}"].translation
+    weight = max(0, min(1, (.34 - ankle.z) / .18))
+    yaw = Matrix.Rotation(sign * math.radians(3) * weight, 4, "Z")
+    turn = Matrix.Translation(ankle) @ yaw @ Matrix.Translation(-ankle)
+    for name in ("foot", "ball", "ball_leaf"):
+        key = f"{name}_{side}"
+        pose[key] = turn @ pose[key]
+
+
+def bake(src, rig, act, name, k, shift=0, stance=None, walk_fit=None, boy_run=False):
     src.animation_data_create()
     src.animation_data.action = act
     if hasattr(src.animation_data, "action_slot") and act.slots:
@@ -629,6 +659,9 @@ def bake(src, rig, act, name, k, shift=0, stance=None, walk_fit=None):
             pose[b.name] = Matrix.Translation(head) @ rot
             if walk_fit and b.name == "pelvis":
                 rotations = fitted_walk(rest, pose[b.name], i / n, walk_fit)
+        if boy_run:
+            align_run(pose, "l", 1)
+            align_run(pose, "r", -1)
         if PANELS[0] in rest:
             skirt_pose(pose, rest)
         for b in rig.data.bones:
@@ -747,7 +780,8 @@ def main():
                 cycle, sway = STUDENT_GAITS[role]
             sole = [v.co.y for v in mesh.data.vertices if v.co.z < .04 * h]
             walk_fit = WalkFit(cycle, min(sole), max(sole), sway, community)
-        feet = bake(src, rig, acts[name], name, k, shift, stance if name == "idle" else None, walk_fit)
+        feet = bake(src, rig, acts[name], name, k, shift, stance if name == "idle" else None, walk_fit,
+                    boy_run=role == "boy" and name == "run")
         if name != "idle":
             strides[name] = walk_fit.stride if walk_fit else stride(feet, lift)
     for name, distance in strides.items():

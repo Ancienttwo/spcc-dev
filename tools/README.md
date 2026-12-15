@@ -111,7 +111,7 @@ python -I tools/characters/rig_m2m.py -- assets/people/source/spcc_girl_tripo.gl
 
 | Person    | Height | Skirt from | Clips (idle, walk, run)         | Strides (walk, run) |
 | --------- | ------ | ---------- | ------------------------------- | ------------------- |
-| boy       | 1.66 m | none       | idle-a, walk-formal, run-female | 1.320 m, 2.698 m    |
+| boy       | 1.66 m | none       | idle-a, walk-formal, run-female | 1.320 m, 2.703 m    |
 | girl      | 1.60 m | 0.25       | idle-a, walk-female, run-female | 1.240 m, 2.588 m    |
 | principal | 1.58 m | 0.28       | idle-a, walk-female, run-female | 1.001 m, 2.528 m    |
 | father    | 1.72 m | none       | idle-a, walk-formal, run-female | 1.206 m, 3.203 m    |
