@@ -194,7 +194,7 @@ The walk shows the school as it stood before the 2008–13 rebuild, because many
   set so 3/F meets the road, as the Heritage Impact Assessment (AMO, 2011) describes.
 - The MacDonnell Road portico goes back into the recess the model keeps: granite step, two pairs of columns,
   entablature, a solid balcony front with a stone urn at each end (HIA text; photos c.1950 and 2001 on gwulo.com).
-  The school's name on the entablature is left off.
+  The runtime portico adds the raised bilingual inscriptions and framed crest.
 - The 1971 East Wing stood where the 2011 building is. The HIA (draft, 2011-02-14) has no plan or elevation of
   it, only "T-shaped building of 7-storey high", an entrance photo and an aerial taken after 1971. **Its shape is
   an estimate** from that aerial and photo: the T's head runs along Calder Path, its stem reaches west to the main

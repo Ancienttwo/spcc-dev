@@ -23,15 +23,15 @@ export function followView(
   // At the gate the camera opens wide over one shoulder, then settles behind
   // the student as they move. Keep clearance under the whole transition.
   const amount = orbit.arrival ?? 0;
-  const distance = DISTANCE + amount * 2.75;
+  const distance = DISTANCE + amount * 3.52;
   // A full shoulder offset would crop the student on portrait screens.
-  const shoulder = 1.51 * amount * Math.min(1, aspect);
+  const shoulder = 1.87 * amount * Math.min(1, aspect);
   const target = {
     X: feet.X + shoulder * Math.cos(orbit.heading),
     Y: feet.Y - shoulder * Math.sin(orbit.heading),
-    h: feet.h + EYE_HEIGHT + 0.78 * amount,
+    h: feet.h + EYE_HEIGHT + 1.25 * amount,
   };
-  const pitch = orbit.pitch - 0.28 * amount;
+  const pitch = orbit.pitch - 0.41 * amount;
   const back = Math.cos(pitch) * distance;
   const X = target.X - Math.sin(orbit.heading) * back;
   const Y = target.Y - Math.cos(orbit.heading) * back;

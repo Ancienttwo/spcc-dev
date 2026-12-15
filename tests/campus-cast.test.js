@@ -210,3 +210,51 @@ it("keeps arrivals near the entrance instead of looping back across the gate", a
   update(20, camera);
   expect(scene.children[0].position.x).toBeCloseTo(19);
 });
+
+it("keeps both duty pupils visible across the maths bell and clears them away from the gate", async () => {
+  const scene = new Group();
+  const people = await loadCast(["boy", "girl", profiles.boy[1], profiles.girl[2]]);
+  const crowd = new Crowd();
+  const update = gateTraffic(
+    people,
+    scene,
+    { heightAt: () => 0, uniforms: { uWalker: { value: { x: 0, y: 0 } } } },
+    () => new Mesh().material,
+    crowd,
+  );
+  const camera = new PerspectiveCamera();
+  camera.position.set(18, 23, 150);
+  let previous;
+  for (const time of [80, 83.99, 84, 90]) {
+    crowd.begin(null);
+    update(time, camera);
+    const visible = scene.children.filter((o) => o.visible);
+    expect(visible).toHaveLength(2);
+    const positions = visible.map((o) => o.position.x);
+    if (time === 84)
+      for (const [i, x] of positions.entries())
+        expect(Math.abs(x - previous[i])).toBeLessThan(0.02);
+    if (time === 90) expect(positions).not.toEqual(previous);
+    previous = positions;
+  }
+  camera.position.x += 60;
+  update(91, camera);
+  expect(scene.children.some((o) => o.visible)).toBe(false);
+});
+
+it("builds both raised inscriptions and the textured crest on the game portico", async () => {
+  const { Window } = await import("happy-dom");
+  const { addPortico } = await import("../vendor/painted-valley/scene/portico.js");
+  const window = new Window();
+  vi.stubGlobal("DOMParser", window.DOMParser);
+  vi.stubGlobal("document", window.document);
+  const site = new Group();
+  addPortico(site, (material) => material, [], 1);
+  for (const name of ["聖保羅男女中學", "ST. PAUL'S CO-EDUCATIONAL COLLEGE"]) {
+    const geometry = site.getObjectByName(name).geometry;
+    geometry.computeBoundingBox();
+    expect(geometry.boundingBox.max.z - geometry.boundingBox.min.z).toBeGreaterThan(0.02);
+  }
+  expect(site.getObjectByName("school-crest").material.map.isTexture).toBe(true);
+  await window.happyDOM.close();
+});
