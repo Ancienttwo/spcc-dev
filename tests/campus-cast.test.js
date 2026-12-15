@@ -5,7 +5,7 @@ import { clone } from "three/addons/utils/SkeletonUtils.js";
 import { afterEach, expect, it, vi } from "vitest";
 import { Crowd } from "../src/walk/crowd";
 import { classCast, dressStudent, faculty, profiles } from "../vendor/painted-valley/scene/cast.js";
-import { schoolLife } from "../vendor/painted-valley/scene/schoolLife.js";
+import { gateTraffic, schoolLife } from "../vendor/painted-valley/scene/schoolLife.js";
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -158,4 +158,25 @@ it("leaves one exposed slab at every open stair threshold", async () => {
     check("east", link.east, -1);
   }
   check("main", SPORTS, -1);
+});
+
+it("keeps arrivals near the entrance instead of looping back across the gate", async () => {
+  const crowd = new Crowd();
+  const scene = new Group();
+  const people = await loadCast(["boy", profiles.boy[1]]);
+  const update = gateTraffic(
+    people,
+    scene,
+    { heightAt: () => 0, uniforms: { uWalker: { value: { x: 0, y: 0 } } } },
+    () => new Mesh().material,
+    crowd,
+  );
+  const camera = new PerspectiveCamera();
+  camera.position.set(18, 23, 150);
+  update(8.8, camera);
+  const x = scene.children[0].position.x;
+  update(9, camera);
+  expect(Math.abs(scene.children[0].position.x - x)).toBeLessThan(0.3);
+  update(20, camera);
+  expect(scene.children[0].position.x).toBeCloseTo(19);
 });

@@ -45,3 +45,8 @@ Local addition `scene/community.js` loads nearby staff, families and pedestrians
 from the shared roster across interior and exterior views. It limits requests
 to two at a time and shows up to four actors in narrow portrait views or six
 otherwise, keeping seven or ten rigs respectively in the cache.
+
+The indoor camera slides along nearby walls and stays below doorway lintels.
+The floor shell follows each storey height while the furniture stays at character scale.
+Room contact shading and window light patches are batched per floor.
+Outdoor foliage shaders clear the line of sight between the walker and the camera.

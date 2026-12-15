@@ -371,9 +371,25 @@ a:focus-visible {
 .student-picker a {
   font-size: 0.88rem;
 }
+#walk-ui:has(.hud) {
+  z-index: 1;
+  position: fixed;
+  inset: 0;
+  display: grid;
+  align-content: start;
+  justify-items: start;
+  grid-template-columns: 1fr;
+  gap: 0.35rem;
+  padding: max(1.8rem, env(safe-area-inset-top)) max(2.4vw, env(safe-area-inset-right)) 0
+    max(2.4vw, env(safe-area-inset-left));
+  pointer-events: none;
+}
+#walk-ui > :is(button, dialog) {
+  pointer-events: auto;
+}
 .hud {
-  position: absolute;
-  inset: max(1.8rem, env(safe-area-inset-top)) 2.4vw auto;
+  grid-column: 1 / -1;
+  width: 100%;
   gap: 0.7rem;
   align-items: flex-start;
   pointer-events: none;
@@ -523,7 +539,6 @@ a:focus-visible {
     font-size: 0.69rem;
   }
   .hud {
-    top: max(0.8rem, env(safe-area-inset-top));
     gap: 0.4rem;
   }
   .landmark {
@@ -686,9 +701,7 @@ a:focus-visible {
   .turn-back span {
     font-size: 0.7rem;
   }
-  .hud {
-    padding: 0 env(safe-area-inset-right) 0 env(safe-area-inset-left);
-  }
+
   .landmark {
     min-width: 0;
   }
@@ -720,7 +733,8 @@ a:focus-visible {
 }
 @media (max-width: 880px) {
   .walk-route {
-    top: calc(max(0.8rem, env(safe-area-inset-top)) + 4.9rem);
+    top: auto;
+    bottom: max(6.5rem, calc(env(safe-area-inset-bottom) + 6rem));
     font-size: 0.8rem;
   }
 }
@@ -764,9 +778,6 @@ a:focus-visible {
 }
 
 .school-time {
-  position: absolute;
-  top: calc(max(1.8rem, env(safe-area-inset-top)) + 4.8rem);
-  left: 2.4vw;
   display: flex;
   align-items: center;
   gap: 0.55rem;
@@ -814,10 +825,19 @@ a:focus-visible {
 }
 @media (max-width: 880px) {
   .school-time {
-    top: calc(max(0.8rem, env(safe-area-inset-top)) + 4.35rem);
     font-size: 0.76rem;
     gap: 0.38rem;
     padding: 0 0.62rem;
+  }
+  #walk-ui:has(.hud) {
+    padding-top: max(0.8rem, env(safe-area-inset-top));
+  }
+}
+@media (max-width: 880px) and (min-height: 481px) {
+  .school-time ~ .walk-route {
+    position: static;
+    transform: none;
+    white-space: normal;
   }
   .school-time ~ .door-action {
     top: auto;
@@ -825,9 +845,6 @@ a:focus-visible {
   }
 }
 .day-book {
-  position: absolute;
-  top: calc(max(1.8rem, env(safe-area-inset-top)) + 7.9rem);
-  left: 2.4vw;
   display: flex;
   align-items: center;
   padding: 0 0.85rem;
@@ -863,14 +880,24 @@ a:focus-visible {
 }
 @media (max-width: 880px) {
   .day-book {
-    top: calc(max(0.8rem, env(safe-area-inset-top)) + 7.45rem);
     font-size: 0.74rem;
   }
 }
 @media (max-height: 480px) {
-  .day-book {
-    top: calc(max(0.8rem, env(safe-area-inset-top)) + 4.35rem);
-    left: calc(2.4vw + 10.6rem);
+  #walk-ui:has(.hud) {
+    grid-template-columns: auto 1fr;
+    padding-top: max(0.55rem, env(safe-area-inset-top));
+  }
+  .landmark {
+    padding: 0.45rem 0.75rem;
+  }
+  .walk-route {
+    max-width: 60vw;
+    white-space: normal;
+    text-align: center;
+  }
+  .door-action {
+    min-height: 44px;
   }
 }
 
