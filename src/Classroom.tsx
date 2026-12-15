@@ -58,6 +58,7 @@ export function Classroom({
   const [progress, setProgress] = useState({ lesson: 0, choice: 0, stars: 0 });
   const diary = (
     <DayBook
+      sound={sound}
       period={period}
       en={en}
       nextSession={nextSession}

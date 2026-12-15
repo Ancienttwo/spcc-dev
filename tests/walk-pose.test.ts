@@ -60,6 +60,7 @@ function recordingScene() {
   const scene: SceneApi = {
     ready: true,
     drawInside: () => {},
+    setWeather: () => {},
     setTram: () => {},
     heightAt: () => 0,
     setEye: () => {},

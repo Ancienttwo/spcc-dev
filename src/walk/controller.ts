@@ -87,8 +87,10 @@ export class Walk {
     kind: StudentKind,
     private readonly onLocation?: (location: Location) => void,
     ring?: (teaching: boolean) => void,
+    elapsed = 0,
   ) {
     this.day = new SchoolDay(ring);
+    this.day.elapsed = elapsed;
     this.student = scene.makeStudent(kind);
     this.pos = { X: 0, Y: 0 };
     this.facing = 0;

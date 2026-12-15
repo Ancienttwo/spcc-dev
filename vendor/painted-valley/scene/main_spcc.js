@@ -16,7 +16,8 @@ import { createRiver } from './water.js';
 import { addFootprint, heightAt, paint, setZones, START, zoneAt } from './world.js';
 import { castAssets } from './cast.js';
 import { community } from './community.js';
-import { phaseAt } from '../../../src/walk/schoolDay.ts';
+import { weather } from './weather.js';
+import { phaseAt, timetable } from '../../../src/walk/schoolDay.ts';
 import { gateTraffic } from './schoolLife.js';
 import { interiorView } from './interior.js';
 import { clearPaths } from '../../../src/walk/pathClearance.ts';
@@ -425,7 +426,12 @@ await Promise.all(list.map((b, i) => addGlb(loaded[i], b.t, i)));
 if (list.some((b) => b.name === 'spcc_school')) addPortico(site, celFor, shadowCasters, SUN_LAYER);
 const tramLine = await (await fetch(base + 'tram.json')).json();
 const animatePark = hongKongPark(site, celFor);
-const setTram = peakTram(site, celFor, tramLine, setEye, canvas);
+const updateTram = peakTram(site, celFor, tramLine, setEye, canvas);
+let inCabin = false;
+function setTram(trip) {
+  inCabin = trip.view === 'inside';
+  updateTram(trip);
+}
 setTram({ from: 0, to: 0, progress: 1, view: null });
 mark('buildings');
 
@@ -837,6 +843,9 @@ function drawInside(level, x, y, heading, pitch, student, dt, elapsed) {
   for (const mixer of mixers) mixer.update(dt);
   indoors.draw(level, x, y, heading, pitch, student.model, dt, elapsed);
 }
+const updateWeather = weather(scene, field, quality === 'low');
+let conditions = 'sun';
+const setWeather = mode => { conditions = mode; };
 let campusHour = hour0;
 function tick(dt, elapsed = 0) {
   indoors.leave();
@@ -846,12 +855,15 @@ function tick(dt, elapsed = 0) {
   animatePark(dt,camera);
   const { session } = phaseAt(elapsed);
   // Rebuilding the city-wide shadow texture for each short period stalls mobile frames.
-  if (!params.has('hour') && Math.abs(session.hour - campusHour) >= 2) {
-    campusHour = session.hour;
+  const hour = session.id === 'math' ? timetable[0].hour : session.id === 'science' ? timetable[2].hour : session.hour;
+  const relit = !params.has('hour') && hour !== campusHour;
+  if (relit) {
+    campusHour = hour;
     sky.setHour(campusHour, true);
     cast(sky.sunDir);
     sunShadow(sky.sunDir);
   }
+  updateWeather(conditions,camera,dt,relit,inCabin);
   updateGate(elapsed,camera);
   const pickup = session.id === 'arrival' || session.id === 'home';
   for (const [slot, name] of ['principal', 'father', 'mother'].entries()) {
@@ -1094,4 +1106,4 @@ if (people.father) standPerson('father', 16.3, -12.6, Math.atan2(1.7, 2.4), 1.2)
 if (people.mother) standPerson('mother', 19.8, -12.8, Math.atan2(-1.8, 2.6), 2.1);
 tick(1 / 30);
 $('loading').style.display = 'none';
-window.__tsf = { setTram, drawInside, relight: (h) => { sky.setHour(h); cast(sky.sunDir); sunShadow(sky.sunDir); }, ready: true, timings, renderer, scene, camera, field, frame, sky, setView, setEye, heightAt: field.heightAt, makeStudent, tick, people: () => Object.keys(people), info: () => renderer.info };
+window.__tsf = { setWeather, setTram, drawInside, relight: (h) => { sky.setHour(h); cast(sky.sunDir); sunShadow(sky.sunDir); }, ready: true, timings, renderer, scene, camera, field, frame, sky, setView, setEye, heightAt: field.heightAt, makeStudent, tick, people: () => Object.keys(people), info: () => renderer.info };

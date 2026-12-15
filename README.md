@@ -49,7 +49,11 @@ The same fictional timetable runs indoors and outdoors. Open the school diary be
 the bell to see today's rooms, visit a doorway or skip a period. Walk into the room
 and press F or tap to answer a question or talk to a classmate. Each correct lesson
 awards one star per play session. Conversations are saved once per school day in
-local browser storage. Dialogs pause the clock. Tap the timer to mute sound.
+local browser storage. Continue from the character picker to return to the last
+campus period at its doorway. The exact position, seconds and quiz stars reset.
+Dialogs pause the clock. The walk menu controls weather and sound. The bell,
+bird calls and tram sounds are synthesized. Cantonese playback is optional and
+uses a local Cantonese voice when available on the device.
 Classmates share the uniform rigs and have twelve different looks. Four teachers use
 independent models. All activities and dialogue are fictional.
 

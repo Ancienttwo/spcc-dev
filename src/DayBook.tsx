@@ -1,4 +1,4 @@
-import { type RefObject, useState } from "react";
+import { type RefObject, useEffect, useState } from "react";
 import { Icon, Panel } from "./Campus";
 import { layoutAt, levelName } from "./walk/interior";
 import { type Period, type Session, timetable } from "./walk/schoolDay";
@@ -99,9 +99,41 @@ function readBook(): Memory[] {
   return [];
 }
 
+function Cantonese({ line }: { line: string }) {
+  const [voice, setVoice] = useState<SpeechSynthesisVoice>();
+  useEffect(() => {
+    const speech = window.speechSynthesis;
+    if (!speech) return;
+    const load = () =>
+      setVoice(
+        speech.getVoices().find((v) => v.localService && /^(yue(-|$)|zh-HK$)/i.test(v.lang)),
+      );
+    load();
+    speech.addEventListener("voiceschanged", load);
+    return () => speech.removeEventListener("voiceschanged", load);
+  }, []);
+  if (!voice) return null;
+  return (
+    <button
+      className="voice-play"
+      type="button"
+      onClick={() => {
+        const sentence = new SpeechSynthesisUtterance(line);
+        sentence.voice = voice;
+        sentence.lang = voice.lang;
+        window.speechSynthesis.cancel();
+        window.speechSynthesis.speak(sentence);
+      }}
+    >
+      聽廣東話
+    </button>
+  );
+}
+
 export function DayBook({
   period,
   en,
+  sound,
   nextSession,
   goToSession,
   dialog,
@@ -110,6 +142,7 @@ export function DayBook({
   period: Period | null;
   en: boolean;
   goToSession?: () => void;
+  sound: boolean;
   nextSession?: () => void;
   dialog: RefObject<HTMLDialogElement | null>;
   action: () => void;
@@ -229,6 +262,11 @@ export function DayBook({
                 {book.filter((m) => scenes[m.id].name[0] === event.name[0]).length}
               </h3>
               <p>{chosen ? event.replies[chosen.choice]?.[lang] : event.line[lang]}</p>
+              {sound && !en && (
+                <Cantonese
+                  line={chosen ? (event.replies[chosen.choice]?.[0] ?? "") : event.line[0]}
+                />
+              )}
               {chosen ? (
                 <button type="submit" className="enter">
                   {en ? "Back to campus" : "返回校園"}

@@ -71,6 +71,7 @@ it("starts at the gate, moves to a selected spot and releases the walk on exit",
   window.__tsf = {
     ready: true,
     drawInside: () => {},
+    setWeather: vi.fn(),
     setTram: () => {},
     heightAt: () => 0,
     setEye: vi.fn(),
@@ -83,6 +84,8 @@ it("starts at the gate, moves to a selected spot and releases the walk on exit",
   });
   await act(() => window.__walk?.start("girl", { loop: false }));
   expect(window.__walk?.where()).toMatchObject({ X: 2, Y: 1 });
+  await act(() => host.querySelector<HTMLButtonElement>(".weather button:nth-of-type(2)")?.click());
+  expect(window.__tsf.setWeather).toHaveBeenCalledWith("rain");
   await act(() => host.querySelector<HTMLButtonElement>(".hud-button")?.click());
   await act(() => host.querySelector<HTMLButtonElement>(".spot")?.click());
   expect(host.querySelector(".landmark strong")?.textContent).toBe("後門");

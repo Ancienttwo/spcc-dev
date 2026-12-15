@@ -4,6 +4,7 @@
 import type { Floor } from "./interior.ts";
 import type { Tram } from "./tram.ts";
 
+export type Weather = "sun" | "rain" | "mist";
 export type StudentKind = "boy" | "girl";
 
 export type SceneStudent = {
@@ -33,6 +34,7 @@ export type SceneApi = {
     dt: number,
     elapsed: number,
   ): void;
+  setWeather(mode: Weather): void;
   setTram(frame: Tram["frame"]): void;
   tick(dt: number, elapsed: number): void;
 };

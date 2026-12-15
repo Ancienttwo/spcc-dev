@@ -5,7 +5,8 @@ import { SchoolBell } from "./bell";
 import { type Location, Walk } from "./controller.ts";
 import { loadWalk, type Spot, type WalkGrid } from "./grid.ts";
 import type { MoveInput } from "./move.ts";
-import { type SceneApi, type StudentKind, sceneApi } from "./sceneApi.ts";
+import { type SceneApi, type StudentKind, sceneApi, type Weather } from "./sceneApi.ts";
+import { DAY, timetable } from "./schoolDay";
 import { stops } from "./tram.ts";
 
 export type WalkStage = "loading" | "choose" | "walking" | "failed";
@@ -33,7 +34,30 @@ export function landingSpot(grid: WalkGrid, search: string) {
   );
 }
 
+const saveKey = "spcc.schoolday.v1";
+function readCheckpoint() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(saveKey) ?? "null");
+    const session = timetable.find((s) => s.id === saved?.id);
+    if (
+      session &&
+      Number.isSafeInteger(saved.day) &&
+      saved.day >= 0 &&
+      (saved.kind === "girl" || saved.kind === "boy")
+    ) {
+      let elapsed = Number(saved.day) * DAY;
+      for (const s of timetable) {
+        if (s === session) break;
+        elapsed += s.duration;
+      }
+      return { session, elapsed, kind: saved.kind as StudentKind };
+    }
+  } catch {
+    /* Optional local storage may be disabled. */
+  }
+}
 export function useWalk(canvas: React.RefObject<HTMLCanvasElement | null>) {
+  const [checkpoint, setCheckpoint] = useState<ReturnType<typeof readCheckpoint>>();
   const [stage, setStage] = useState<WalkStage>("loading");
   const [spots, setSpots] = useState<Spot[]>([]);
   const [place, setPlace] = useState<Location>();
@@ -48,15 +72,50 @@ export function useWalk(canvas: React.RefObject<HTMLCanvasElement | null>) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [bell] = useState(() => new SchoolBell());
   const [sound, setSound] = useState(false);
+  const [weather, setWeather] = useState<Weather>("sun");
+  const aboard = place?.tram?.state === "riding";
+  const outside = place?.floor === null;
+  useEffect(() => {
+    if (!sound || !outside) return;
+    function cue() {
+      if (!document.hidden && !document.querySelector("dialog[open]"))
+        bell.ambient(aboard, weather);
+    }
+    cue();
+    const id = window.setInterval(cue, aboard ? 2100 : 8300);
+    return () => window.clearInterval(id);
+  }, [sound, outside, aboard, bell, weather]);
 
   const start = useCallback(
-    (kind: StudentKind, loop = true) => {
+    (kind: StudentKind, loop = true, elapsed = 0) => {
       const p = parts.current;
       if (!p || walk.current) return;
       setSound(bell.enable());
-      walk.current = new Walk(p.scene, p.grid, kind, setPlace, (teaching) => bell.ring(teaching));
+      let savedPeriod: string | undefined;
+      walk.current = new Walk(
+        p.scene,
+        p.grid,
+        kind,
+        (location) => {
+          setPlace(location);
+          const period = location.period;
+          if (!period) return;
+          const id = period.session.id;
+          const key = period.day + id;
+          if (savedPeriod === key) return;
+          savedPeriod = key;
+          try {
+            localStorage.setItem(saveKey, JSON.stringify({ kind, day: period.day, id }));
+          } catch {
+            /* The walk still works without a checkpoint. */
+          }
+        },
+        (teaching) => bell.ring(teaching),
+        elapsed,
+      );
       const spot = landingSpot(p.grid, location.search);
-      walk.current.teleport(spot.id);
+      walk.current.teleport(elapsed ? "front_gate" : spot.id);
+      if (elapsed) walk.current.goToSession();
 
       if (loop && canvas.current) walk.current.start(canvas.current);
       setStage("walking");
@@ -73,6 +132,7 @@ export function useWalk(canvas: React.RefObject<HTMLCanvasElement | null>) {
         if (!live) return;
         parts.current = { scene, grid };
         setSpots(grid.header.spots);
+        setCheckpoint(readCheckpoint());
         setStage("choose");
       })
       .catch(() => live && setStage("failed"));
@@ -124,6 +184,7 @@ export function useWalk(canvas: React.RefObject<HTMLCanvasElement | null>) {
   }, [takePassage]);
   return {
     stage,
+    checkpoint,
     spots,
     current,
     start,
@@ -132,6 +193,11 @@ export function useWalk(canvas: React.RefObject<HTMLCanvasElement | null>) {
     takePassage,
     dialog,
     sound,
+    weather,
+    changeWeather: (mode: Weather) => {
+      parts.current?.scene.setWeather(mode);
+      setWeather(mode);
+    },
     toggle: () => {
       if (sound) {
         bell.mute();
