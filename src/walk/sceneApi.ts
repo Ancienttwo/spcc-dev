@@ -1,6 +1,7 @@
 // What the Painted Valley scene (vendor/painted-valley/scene/main_spcc.js) offers the walk page on window.__tsf.
 // Three's frame: x = site X, y = scene height (mPD - 62), z = 140 - site Y.
 
+import type { Crowd } from "./crowd";
 import type { Floor } from "./interior.ts";
 import type { Tram } from "./tram.ts";
 
@@ -20,6 +21,7 @@ export type SceneStudent = {
 };
 
 export type SceneApi = {
+  crowd: Crowd;
   ready: boolean;
   heightAt(x: number, z: number): number;
   setEye(eye: [number, number, number], at: [number, number, number], fov?: number): void;

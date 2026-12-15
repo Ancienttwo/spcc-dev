@@ -169,7 +169,8 @@ function build(plan, kit) {
     L = LENGTH,
     H = 3.85;
   floor(0, L / 2, 2 * A, L, tile);
-  box(0, L / 2, H, 2 * W, L, 0.1, 0xfff1cc);
+  // The adjoining storey is visible on stairs. Leave clearance beneath its floor.
+  box(0, L / 2, H - 0.02, 2 * W, L, 0.06, 0xfff1cc);
   function wall(x, y, w, d) {
     box(x, y, H / 2, w, d, H, ivory);
     box(x, y, 0.53, w + 0.026, d + 0.026, 1.06, green);
@@ -190,7 +191,7 @@ function build(plan, kit) {
     for (let j = -2; j <= 7; j++) {
       const h = 3 + random() * 7;
       const bx = side * (W + 4.5 + random()),
-        by = j * 2.5;
+        by = Math.min(j * 2.5, L - 1.5);
       box(bx, by, h / 2 - 2, 1.7, 2.4, h + 4, j % 2 ? 0xc0c8c6 : 0xe8d7be);
       for (let k = 0; k < h - 0.4; k += 1.2)
         for (const dy of [-0.64, 0, 0.64]) box(bx - side * 0.86, by + dy, k, 0.04, 0.43, 0.68, sky);
@@ -336,7 +337,7 @@ function release(group) {
   for (const resource of resources) resource.dispose();
 }
 
-export function interiorView(renderer,people,nearbyPeople) {
+export function interiorView(renderer,people,nearbyPeople,crowd) {
   const scene = new T.Scene();
   scene.background = new T.Color(0xcbe5ef);
   scene.fog = new T.FogExp2(0xfff2de, 0.022);
@@ -418,7 +419,7 @@ export function interiorView(renderer,people,nearbyPeople) {
   );
   contact.rotation.x = -Math.PI / 2;
   scene.add(contact);
-  const updateLife=schoolLife(scene,people,contact);
+  const updateLife=schoolLife(scene,people,contact,crowd);
   function draw(level, x, y, heading, pitch, student, dt,elapsed) {
     enter(student);
 
@@ -482,7 +483,8 @@ export function interiorView(renderer,people,nearbyPeople) {
     camera.position.set(eye.X, eyeFloor + height, -eye.Y);
     const ahead = 0.72 + (1 - look) * 0.28;
     camera.lookAt(x + sin * ahead, feet + 1.28 - pitch * 1.16, -y - cos * ahead);
-    updateLife(level,x,y,elapsed,portrait,camera);
+    crowd.begin(level);
+    updateLife(level,x,y,elapsed,portrait);
     nearbyPeople(scene,camera,dt,level,x,y,contact);
     renderer.setRenderTarget(null);
     renderer.render(scene, camera);

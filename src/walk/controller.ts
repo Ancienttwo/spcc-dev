@@ -247,7 +247,11 @@ export class Walk {
     const next = still
       ? this.pos
       : slide(
-          level === null ? this.grid : { walkable: (x, y) => reachable(level, this.pos, x, y) },
+          {
+            walkable: (x, y) =>
+              this.scene.crowd.clear(level, this.pos, x, y) &&
+              (level === null ? this.grid.walkable(x, y) : reachable(level, this.pos, x, y)),
+          },
           this.pos,
           dX,
           dY,

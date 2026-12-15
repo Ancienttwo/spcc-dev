@@ -6,6 +6,7 @@ import { walkUrl } from "../src/Campus";
 import { Classroom } from "../src/Classroom";
 import { EntryPage } from "../src/EntryPage";
 import { WalkPage } from "../src/WalkPage";
+import { Crowd } from "../src/walk/crowd";
 import { loadWalk, WalkGrid } from "../src/walk/grid";
 import { DAY, SchoolDay } from "../src/walk/schoolDay";
 import { landingSpot } from "../src/walk/useWalk";
@@ -70,6 +71,7 @@ it("starts at the gate, moves to a selected spot and releases the walk on exit",
   const hide = vi.fn();
   window.__tsf = {
     ready: true,
+    crowd: new Crowd(),
     drawInside: () => {},
     setWeather: vi.fn(),
     setTram: () => {},

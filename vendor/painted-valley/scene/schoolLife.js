@@ -1,7 +1,7 @@
 import * as T from 'three';
 import { dressStudent, faculty, classCast } from './cast.js';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
-import { DESK_SEAT_OFFSET, buildings, elevation, layoutAt, wingAt } from '../../../src/walk/interior.ts';
+import { DESK_SEAT_OFFSET, buildings, elevation, layoutAt, wingAt, indoorOpen } from '../../../src/walk/interior.ts';
 import { classroomGroup, studentAt, phaseAt, gathering } from '../../../src/walk/schoolDay.ts';
 
 const xAxis = new T.Vector3(1, 0, 0);
@@ -135,10 +135,10 @@ function actor(people, scene, contact, kind, seed) {
   return { root, place };
 }
 
-export function schoolLife(scene, people, contact) {
+export function schoolLife(scene, people, contact, crowd) {
   const pool = new Map(),
     routes = new WeakMap();
-  return function update(level, x, y, time, portrait, camera) {
+  return function update(level, x, y, time, portrait) {
     const wing = wingAt(x),
       origin = buildings[wing].x,
       ground = elevation(wing, level);
@@ -149,18 +149,19 @@ export function schoolLife(scene, people, contact) {
       const teacher = kind === 'teacher';
       if (!people[teacher ? faculty[index] : kind]) return;
       const key = kind + index;
-      if (
-        Math.hypot(p.x + origin - x, p.y - y) < 0.48 ||
-        Math.hypot(p.x + origin - camera.position.x, p.y + camera.position.z) < 0.86
-      )
-        return;
       let a = pool.get(key);
       if (!a) {
         a = actor(people, scene, contact, kind, index);
         a.root.visible = false;
         pool.set(key, a);
       }
-      if (!a.root.visible) a.place(p, origin, ground, time, phase.teaching);
+      if (a.root.visible) return;
+      if (p.walking) {
+        const lane = crowd.pass(p.x + origin, p.y, p.heading, x, y, (X,Y) => indoorOpen(level,X,Y));
+        p = { ...p, x: lane.x - origin, y: lane.y };
+      }
+      crowd.add(p.x + origin, p.y);
+      a.place(p, origin, ground, time, phase.teaching);
     }
     const plan = layoutAt(wing, level);
     const session = phase.session;
@@ -226,7 +227,7 @@ export function schoolLife(scene, people, contact) {
 }
 
 // Two staggered school arrivals along the level strip in front of the portico.
-export function gateTraffic(people, scene, field, material) {
+export function gateTraffic(people, scene, field, material, crowd) {
   const walkers = [];
   for (const [i, name] of ['boy', 'girl'].entries()) {
     const source = people[name];
@@ -258,8 +259,10 @@ export function gateTraffic(people, scene, field, material) {
       const x = (i ? 21 : 19) + direction * (leaving ? metres : metres - 11);
       const z = 148.1 + i * .83;
       const { x: px, y: pz } = field.uniforms.uWalker.value;
-      root.visible = Math.hypot(x - px, z - pz) > 0.52;
-      root.position.set(x, field.heightAt(x, z), z);
+      const lane = crowd.pass(x, 140-z, direction * Math.PI/2, px, 140-pz, (_,Y) => Y > -10 && Y < -7);
+      const depth = 140 - lane.y;
+      crowd.add(x, lane.y);
+      root.position.set(x, field.heightAt(x, depth), depth);
       root.rotation.y = direction * Math.PI / 2;
       walk.time = ((metres / (scale * root.userData.walk_stride)) % 1) * walk.getClip().duration;
       mixer.update(0);

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { type Location, Walk } from "../src/walk/controller";
+import { Crowd } from "../src/walk/crowd";
 import { WalkGrid } from "../src/walk/grid";
 import {
   buildings,
@@ -59,6 +60,7 @@ function recordingScene() {
   };
   const scene: SceneApi = {
     ready: true,
+    crowd: new Crowd(),
     drawInside: () => {},
     setWeather: () => {},
     setTram: () => {},
@@ -456,4 +458,27 @@ it("keeps activity groups clear of furniture and seats pupils only on benches", 
     start += session.duration;
   }
   expect(phaseAt(start).day).toBe(1);
+});
+
+it("stops a run short of a person, permits retreat and clears contacts on a new frame", () => {
+  const { scene } = recordingScene();
+  const walk = new Walk(scene, openGrid(), "girl");
+  scene.crowd.begin(null);
+  scene.crowd.add(20, 7);
+  for (let i = 0; i < 25; i++) walk.update(0.05, RUN);
+  expect(walk.pos.Y).toBeGreaterThan(5.9);
+  expect(walk.pos.Y).toBeLessThanOrEqual(7 - 0.62);
+  const stop = walk.pos.Y;
+  for (let i = 0; i < 7; i++) walk.update(0.05, { ...WALK, forward: -1 });
+  expect(walk.pos.Y).toBeLessThan(stop);
+  scene.crowd.begin(null);
+  for (let i = 0; i < 18; i++) walk.update(0.05, RUN);
+  expect(walk.pos.Y).toBeGreaterThan(7);
+});
+
+it("lets a passing walker go round the player on the open side", () => {
+  const crowd = new Crowd();
+  const lane = crowd.pass(0, 0, 0, 0, 0, (x) => x < 0);
+  expect(lane.x).toBeLessThan(-0.62);
+  expect(lane.y).toBe(0);
 });
