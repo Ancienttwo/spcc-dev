@@ -147,7 +147,7 @@ The roster in `data/walk/community.json` assigns each fictional character a heig
 idle pose and location. A destination adds a walking route or a run. The two visiting
 teachers use Western animation designs. The rest follow the Japanese school anime brief.
 The pack step reads the compressed rigs directly from `assets/people/community/`.
-To rebuild those files, extract the named originals from `Tripo-SPCC-Community-35.zip`
+To rebuild those files, extract the named originals from `Tripo-SPCC-Community-32.zip`
 to `data/raw/community/` and run the following with Blender Python.
 
 ```sh
