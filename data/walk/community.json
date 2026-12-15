@@ -19,7 +19,7 @@
   {"id":"ticketclerk","zh":"缆车站务员","height":1.64,"role":"welcome","at":[16.6,101.9],"face":-0.85},
   {"id":"gardener","zh":"园丁","height":1.69,"role":"relaxed","at":[373.7,215.65],"face":0.2},
   {"id":"birdkeeper","zh":"鸟园护理员","height":1.65,"role":"guide","at":[246.9,123.7],"face":2.8},
-  {"id":"botanist","zh":"温室园艺师","height":1.6,"role":"guide","at":[426,177.95],"face":0},
+  {"id":"botanist","zh":"温室园艺师","height":1.6,"role":"guide","at":[427.8,178.05],"to":[435.6,178.05],"face":0,"pause":3.6},
   {"id":"runner","zh":"公园跑者","height":1.8,"role":"sports","at":[388,257.35],"to":[411,260.65],"run":true},
   {"id":"walker","zh":"晨运者","height":1.6,"role":"mother","at":[413.8,231.55],"to":[431,234.3]},
   {"id":"taichi","zh":"太极爱好者","height":1.72,"role":"father","at":[361,244.8],"face":1.94},
@@ -30,5 +30,5 @@
   {"id":"hiker","zh":"行山客","height":1.7,"role":"relaxed","at":[-29,34.5],"to":[-23,43.5]},
   {"id":"studentvisitor","zh":"大学生","height":1.63,"role":"mother","at":[105,83.19],"to":[145,86.35]},
   {"id":"courier","zh":"送货员","height":1.74,"role":"father","at":[152,85.35],"to":[169,85.35]},
-  {"id":"florist","zh":"花店店员","height":1.58,"role":"welcome","at":[448,176],"face":3.14}
+  {"id":"florist","zh":"花店店员","height":1.58,"role":"welcome","at":[444.4,175.95],"to":[451.7,175.95],"face":3.14,"pause":4.5}
 ]

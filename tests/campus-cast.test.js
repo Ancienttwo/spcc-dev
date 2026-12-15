@@ -84,10 +84,8 @@ it("keeps community members on the correct floors, paths and stair surfaces", as
   );
   const members = JSON.parse(readFileSync("data/walk/community.json", "utf8"));
   for (const person of members) {
-    const seconds = person.to
-      ? (2 * Math.hypot(person.to[0] - person.at[0], person.to[1] - person.at[1])) /
-        (person.run ? 2.75 : 1.18)
-      : 0;
+    const seconds = person.to ? routeAt(person, 0).cycle : 0;
+    if (person.to) expect(seconds).toBeGreaterThan(0);
     let previous;
     for (let i = 0; i <= Math.ceil(seconds * 10); i++) {
       const { x, y } = routeAt(person, Math.min(i / 10, seconds));
@@ -100,6 +98,26 @@ it("keeps community members on the correct floors, paths and stair surfaces", as
         throw new Error(`${person.id} left path at ${x}, ${y}`);
       previous = h;
     }
+  }
+});
+
+it("pauses beside the greenhouse beds, faces them and resumes on the return leg", async () => {
+  const { routeAt } = await import("../vendor/painted-valley/scene/community.js");
+  const members = JSON.parse(readFileSync("data/walk/community.json", "utf8"));
+  for (const id of ["botanist", "florist"]) {
+    const staff = members.find((m) => m.id === id);
+    const leg = routeAt(staff, 0).cycle / 2;
+    const stop = routeAt(staff, leg - staff.pause / 2);
+    expect(stop).toMatchObject({ moving: 0, heading: staff.face, x: staff.to[0], y: staff.to[1] });
+    expect(routeAt(staff, leg - 0.1).distance).toBe(stop.distance);
+    const returning = routeAt(staff, leg + 1);
+    expect(returning.x).toBeLessThan(stop.x);
+    expect(returning.moving).toBe(1);
+    expect(routeAt(staff, 2 * leg - 0.1)).toMatchObject({
+      moving: 0,
+      x: staff.at[0],
+      y: staff.at[1],
+    });
   }
 });
 

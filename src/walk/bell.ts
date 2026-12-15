@@ -2,6 +2,7 @@
 export class SchoolBell {
   private audio?: AudioContext;
   private output?: GainNode;
+  private readonly steps = new Map<boolean, AudioBuffer>();
 
   enable() {
     if (!globalThis.AudioContext) return false;
@@ -37,6 +38,45 @@ export class SchoolBell {
         tone.stop(start + 1.32);
       }
     }
+  }
+  footfall(indoor: boolean, right: boolean) {
+    const ctx = this.audio,
+      output = this.output;
+    if (!ctx || !output?.gain.value || ctx.state !== "running") return;
+    let buffer = this.steps.get(indoor);
+    if (!buffer) {
+      buffer = ctx.createBuffer(1, Math.ceil(ctx.sampleRate * 0.19), ctx.sampleRate);
+      const samples = buffer.getChannelData(0);
+      // Heel impact, a short sole scuff and a quieter toe contact.
+      let low = 0,
+        mid = 0;
+      for (let i = 0; i < samples.length; i++) {
+        const t = i / ctx.sampleRate,
+          noise = Math.random() * 2 - 1;
+        low += 0.045 * (noise - low);
+        mid += 0.32 * (noise - mid);
+        const toe = Math.max(0, t - 0.049);
+        const impact = (1 - Math.exp(-t * 1400)) * Math.exp(-t * 43);
+        const scuff = (1 - Math.exp(-toe * 400)) * Math.exp(-toe * 48);
+        const thump = Math.sin(
+          2 * Math.PI * ((indoor ? 130 : 98) * t + 0.81 * (1 - Math.exp(-t * 110))),
+        );
+        samples[i] =
+          impact * (0.115 * thump + 0.26 * low + 0.08 * mid) +
+          scuff * (0.17 * low + 0.069 * mid + 0.019 * noise);
+      }
+      if (indoor) {
+        const delay = Math.round(0.043 * ctx.sampleRate);
+        for (let i = delay; i < samples.length; i++)
+          samples[i] = Number(samples[i]) + Number(samples[i - delay]) * 0.17;
+      }
+      this.steps.set(indoor, buffer);
+    }
+    const source = ctx.createBufferSource();
+    source.buffer = buffer;
+    source.playbackRate.value = (right ? 0.965 : 1.025) + Math.random() * 0.025;
+    source.connect(output);
+    source.start();
   }
   ambient(aboard: boolean, weather: string) {
     const ctx = this.audio,

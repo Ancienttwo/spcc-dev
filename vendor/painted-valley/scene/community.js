@@ -12,12 +12,41 @@ export function routeAt(person, seconds) {
   const dx = person.to[0] - x,
     dy = person.to[1] - y;
   const span = Math.hypot(dx, dy);
-  const speed = person.run ? 2.75 : 1.18;
-  const distance = seconds * speed;
-  const t = (distance / span) % 2;
-  const fraction = t < 1 ? t : 2 - t;
-  const sign = t < 1 ? 1 : -1;
-  return { x: x + dx * fraction, y: y + dy * fraction, heading: Math.atan2(dx * sign, dy * sign), distance };
+  const pause = person.pause ?? 0;
+  const speed = person.run ? 2.75 : pause ? 0.92 : 1.18;
+  const ease = pause ? 0.45 : 0;
+  const travel = span / speed + ease;
+  const leg = travel + pause;
+  const index = Math.floor(seconds / leg);
+  const back = index % 2 === 1;
+  const local = seconds - index * leg;
+  // Integrate the acceleration and braking ramps so the animation and feet
+  // both come to rest before the worker turns toward the planting bed.
+  const remaining = Math.max(0, travel - local);
+  const ramp = ease ? Math.min(1, local / ease, remaining / ease) : 1;
+  const metres =
+    local >= travel
+      ? span
+      : local < ease
+        ? (speed * local * local) / (2 * ease)
+        : remaining < ease
+          ? span - (speed * remaining * remaining) / (2 * ease)
+          : speed * (local - ease / 2);
+  const fraction = back ? 1 - metres / span : metres / span;
+  const sign = back ? -1 : 1;
+  const direction = Math.atan2(dx * sign, dy * sign);
+  const heading = local >= travel ? person.face : direction;
+  return {
+    x: x + dx * fraction,
+    y: y + dy * fraction,
+    heading,
+    // Keep the avoidance axis fixed through the pause and reversal, even
+    // when a player is standing directly on the patrol endpoint.
+    axis: Math.atan2(dx, dy),
+    distance: index * span + metres,
+    moving: ramp,
+    cycle: leg * 2,
+  };
 }
 
 function createActor(person, gltf, outdoorMaterial, contact) {
@@ -29,6 +58,7 @@ function createActor(person, gltf, outdoorMaterial, contact) {
   const stride = root.userData[name + '_stride'];
   if (!clip || (person.to && !(stride > 0))) throw new Error('Missing animation for ' + person.id);
   const action = mixer.clipAction(clip).play();
+  const idle = person.pause ? mixer.clipAction(gltf.animations.find((c) => c.name === 'idle')).play() : null;
   root.traverse((o) => {
     if (!o.isMesh) return;
     const map = o.material.map;
@@ -55,10 +85,16 @@ function createActor(person, gltf, outdoorMaterial, contact) {
       if (!person.to || !entered) root.rotation.y = target;
       else {
         const delta = target - root.rotation.y;
-        root.rotation.y += Math.atan2(Math.sin(delta), Math.cos(delta)) * Math.min(1, dt * 11);
+        root.rotation.y +=
+          Math.atan2(Math.sin(delta), Math.cos(delta)) * Math.min(1, dt * (person.pause ? 5 : 11));
       }
       entered = true;
       action.time = person.to ? ((pose.distance / stride) % 1) * clip.duration : time % clip.duration;
+      if (idle) {
+        idle.time = time % idle.getClip().duration;
+        idle.setEffectiveWeight(1 - pose.moving);
+        action.setEffectiveWeight(pose.moving);
+      }
       mixer.update(0);
     },
     release() {
@@ -115,7 +151,7 @@ export function community(loader, base, field, crowd, outdoorMaterial) {
         camera.position.z - (indoor ? -pose.y : toThreeZ(pose.y)),
       );
       if (d > (indoor ? 15 : 32)) continue;
-      near.push({ person, pose, d: Math.min(d, Math.hypot(x-pose.x, y-pose.y)), time });
+      near.push({ person, pose, d: Math.min(d, Math.hypot(x - pose.x, y - pose.y)), time });
     }
     near.sort((a, b) => a.d - b.d);
     for (const { person, pose, time } of near.slice(0, small ? 4 : 6)) {
@@ -128,7 +164,14 @@ export function community(loader, base, field, crowd, outdoorMaterial) {
       cache.delete(key);
       cache.set(key, a);
       if (person.to) {
-        const lane = crowd.pass(pose.x, pose.y, pose.heading, x, y, (X,Y) => clearsRail(X,Y) && streetHeight(X,Y) !== undefined);
+        const lane = crowd.pass(
+          pose.x,
+          pose.y,
+          pose.axis,
+          x,
+          y,
+          (X, Y) => clearsRail(X, Y) && streetHeight(X, Y) !== undefined,
+        );
         pose.x = lane.x;
         pose.y = lane.y;
       }
