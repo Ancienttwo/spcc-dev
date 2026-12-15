@@ -15,6 +15,7 @@ import { culmFragment, growBamboo, growColumn, growLotus, growTiered, growWillow
 import { createRiver } from './water.js';
 import { addFootprint, heightAt, paint, setZones, START, zoneAt } from './world.js';
 import { castAssets } from './cast.js';
+import { Crowd } from '../../../src/walk/crowd.ts';
 import { community } from './community.js';
 import { weather } from './weather.js';
 import { phaseAt, timetable } from '../../../src/walk/schoolDay.ts';
@@ -837,8 +838,9 @@ function place() {
   camera.updateProjectionMatrix();
 }
 const people = {};
-const nearbyPeople = community(loader,base,field,(name,map)=>celFor({name:'m_person_'+name,map,color:new THREE.Color(1,1,1)},0,true,false));
-const indoors = interiorView(renderer,people,nearbyPeople);
+const crowd = new Crowd();
+const nearbyPeople = community(loader,base,field,crowd,(name,map)=>celFor({name:'m_person_'+name,map,color:new THREE.Color(1,1,1)},0,true,false));
+const indoors = interiorView(renderer,people,nearbyPeople,crowd);
 function drawInside(level, x, y, heading, pitch, student, dt, elapsed) {
   for (const mixer of mixers) mixer.update(dt);
   indoors.draw(level, x, y, heading, pitch, student.model, dt, elapsed);
@@ -864,12 +866,15 @@ function tick(dt, elapsed = 0) {
     sunShadow(sky.sunDir);
   }
   updateWeather(conditions,camera,dt,relit,inCabin);
+  crowd.begin(null);
   updateGate(elapsed,camera);
   const pickup = session.id === 'arrival' || session.id === 'home';
   for (const [slot, name] of ['principal', 'father', 'mother'].entries()) {
     if (!made[name]) continue;
     const present = name === 'principal' ? session.id === 'arrival' : pickup;
-    made[name].root.visible = present;
+    const root = made[name].root;
+    root.visible = present;
+    if (present) crowd.add(root.position.x, 140 - root.position.z);
     field.ground.uniforms.uGuests.value[slot].w = present ? 1.4 : 0;
   }
   const walker=field.uniforms.uWalker.value;
@@ -1029,7 +1034,7 @@ mark('people');
 function personMaterial(name,map,skinned=true,color=new THREE.Color(1,1,1)){
   return celFor({ name: 'm_person_' + name, map, color }, 0, skinned);
 }
-const updateGate=gateTraffic(people,scene,field,personMaterial);
+const updateGate=gateTraffic(people,scene,field,personMaterial,crowd);
 const mixers = [];
 const made = {};
 function makePerson(name) {
@@ -1100,10 +1105,9 @@ function makeStudent(kind) {
   };
 }
 // The principal welcomes whoever comes in at the MacDonnell Road front gate; two parents wait beside her.
-// Nobody walks into anybody: there is no collision with people yet.
 if (people.principal) standPerson('principal', 18, -10.2, Math.PI, 0.5);
 if (people.father) standPerson('father', 16.3, -12.6, Math.atan2(1.7, 2.4), 1.2);
 if (people.mother) standPerson('mother', 19.8, -12.8, Math.atan2(-1.8, 2.6), 2.1);
 tick(1 / 30);
 $('loading').style.display = 'none';
-window.__tsf = { setWeather, setTram, drawInside, relight: (h) => { sky.setHour(h); cast(sky.sunDir); sunShadow(sky.sunDir); }, ready: true, timings, renderer, scene, camera, field, frame, sky, setView, setEye, heightAt: field.heightAt, makeStudent, tick, people: () => Object.keys(people), info: () => renderer.info };
+window.__tsf = { crowd, setWeather, setTram, drawInside, relight: (h) => { sky.setHour(h); cast(sky.sunDir); sunShadow(sky.sunDir); }, ready: true, timings, renderer, scene, camera, field, frame, sky, setView, setEye, heightAt: field.heightAt, makeStudent, tick, people: () => Object.keys(people), info: () => renderer.info };

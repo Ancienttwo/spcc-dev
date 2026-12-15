@@ -3,6 +3,7 @@ import { Group, Mesh, PerspectiveCamera } from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { clone } from "three/addons/utils/SkeletonUtils.js";
 import { afterEach, expect, it, vi } from "vitest";
+import { Crowd } from "../src/walk/crowd";
 import { classCast, dressStudent, faculty, profiles } from "../vendor/painted-valley/scene/cast.js";
 import { schoolLife } from "../vendor/painted-valley/scene/schoolLife.js";
 
@@ -48,7 +49,7 @@ it("gives adjacent classes distinct pupils without editing the playable uniform 
 
 it("shows both teachers and animates their arms even without parent assets", async () => {
   const scene = new Group();
-  const update = schoolLife(scene, await loadCast(faculty), new Mesh());
+  const update = schoolLife(scene, await loadCast(faculty), new Mesh(), new Crowd());
   const camera = new PerspectiveCamera();
   update(4, 0, 4, 32, false, camera);
   expect(scene.children.filter((o) => o.visible)).toHaveLength(2);
@@ -98,7 +99,7 @@ it("does not fetch the whole neighbourhood on arrival or when a request is pendi
     uniforms: { uWalker: { value: walker } },
     ground: { uniforms: { uGuests: { value: [{}] } } },
   };
-  const update = community(loader, "/scene/", field, vi.fn());
+  const update = community(loader, "/scene/", field, new Crowd(), vi.fn());
   const camera = new PerspectiveCamera();
   camera.position.set(18, 23, 155);
   const frame = () => update(new Group(), camera, 0.02, undefined, 18, -12);
@@ -125,4 +126,36 @@ it("ships the animation and stride used by each neighbourhood actor", () => {
     if (person.to)
       expect(gltf.scenes[gltf.scene].extras[`${clip}_stride`], person.id).toBeGreaterThan(0);
   }
+});
+
+it("leaves one exposed slab at every open stair threshold", async () => {
+  const { circulation } = await import("../vendor/painted-valley/scene/schoolStairs.js");
+  const { bridges, buildings, elevation, HALF_HALL, LENGTH, STAIR_START, SPORTS } = await import(
+    "../src/walk/interior.ts"
+  );
+  const boxes = [];
+  circulation({
+    box: (x, y, z, w, d, h) => boxes.push({ x, y, top: z + h / 2, w, d }),
+    round() {},
+    solid() {},
+    picture() {},
+    sign() {},
+  });
+  function check(wing, level, side) {
+    const X = buildings[wing].x + side * (HALF_HALL - 0.02),
+      Y = (LENGTH + STAIR_START) / 2;
+    expect(
+      boxes.filter(
+        (b) =>
+          Math.abs(b.x - X) < b.w / 2 &&
+          Math.abs(b.y - Y) < b.d / 2 &&
+          Math.abs(b.top - elevation(wing, level)) < 1e-5,
+      ),
+    ).toHaveLength(1);
+  }
+  for (const link of bridges) {
+    check("main", link.main, 1);
+    check("east", link.east, -1);
+  }
+  check("main", SPORTS, -1);
 });

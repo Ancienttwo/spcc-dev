@@ -79,7 +79,7 @@ function createActor(person, gltf, outdoorMaterial, contact) {
   };
 }
 
-export function community(loader, base, field, outdoorMaterial) {
+export function community(loader, base, field, crowd, outdoorMaterial) {
   const cache = new Map(),
     loading = new Set(),
     failed = new Set();
@@ -114,8 +114,8 @@ export function community(loader, base, field, outdoorMaterial) {
         camera.position.x - pose.x,
         camera.position.z - (indoor ? -pose.y : toThreeZ(pose.y)),
       );
-      if (d > (indoor ? 15 : 32) || d < 0.68 || Math.hypot(x - pose.x, y - pose.y) < 0.52) continue;
-      near.push({ person, pose, d, time });
+      if (d > (indoor ? 15 : 32)) continue;
+      near.push({ person, pose, d: Math.min(d, Math.hypot(x-pose.x, y-pose.y)), time });
     }
     near.sort((a, b) => a.d - b.d);
     for (const { person, pose, time } of near.slice(0, small ? 4 : 6)) {
@@ -127,6 +127,12 @@ export function community(loader, base, field, outdoorMaterial) {
       }
       cache.delete(key);
       cache.set(key, a);
+      if (person.to) {
+        const lane = crowd.pass(pose.x, pose.y, pose.heading, x, y, (X,Y) => streetHeight(X,Y) !== undefined);
+        pose.x = lane.x;
+        pose.y = lane.y;
+      }
+      crowd.add(pose.x, pose.y);
       const h = indoor
         ? elevation(wingAt(pose.x), floor)
         : (streetHeight(pose.x, pose.y) ?? field.heightAt(pose.x, toThreeZ(pose.y)));

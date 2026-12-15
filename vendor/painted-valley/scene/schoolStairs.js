@@ -17,6 +17,10 @@ import {
   hasGym,
 } from '../../../src/walk/interior.ts';
 
+function opensOntoLink(wing, n, side) {
+  return (bridgeAt(wing, n) && side === (wing === 'main' ? 1 : -1)) || (hasGym(wing, n) && side === -1);
+}
+
 export function circulation(kit) {
   const { box, round, solid, sign, picture, ivory, brass, oak, trim } = kit;
   function rail(x, y, z, dy, dz, w, color) {
@@ -64,10 +68,15 @@ export function circulation(kit) {
           : ['樓梯', 'STAIRS'];
       picture(sign(...route), x, L - 0.01, h + b.rise - 0.33, 1.96, 0.34);
       for (const side of [-1, 1]) {
-        const open =
-          (bridgeAt(wing, n) && side === (wing === 'main' ? 1 : -1)) || (hasGym(wing, n) && side === -1);
+        const open = opensOntoLink(wing, n, side);
         const start = open ? S : L;
-        box(x + side * A, (start + BACK) / 2, h + half, 0.13, BACK - start, b.rise, ivory);
+        // Under a doorway, bury the wall cap inside the slab, not flush with its walking face.
+        const wall = (lo, hi, height) =>
+          box(x + side * A, (lo + hi) / 2, h + height / 2, 0.13, hi - lo, height, ivory);
+        if (!open && opensOntoLink(wing, n + 1, side)) {
+          wall(L, S, b.rise - 0.075);
+          wall(S, BACK, b.rise);
+        } else wall(start, BACK, b.rise);
         box(x + side * (A - 0.075), (start + BACK) / 2, h + 0.52, 0.04, BACK - start, 1.04, paint);
         if (open) {
           const angle = (-side * Math.PI) / 2;
