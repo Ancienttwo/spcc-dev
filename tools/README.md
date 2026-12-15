@@ -151,6 +151,9 @@ The four teachers and twelve heads share the existing people budget with the ori
 The roster in `data/walk/community.json` assigns each fictional character a height,
 idle pose and location. A destination adds a walking route or a run. The two visiting
 teachers use Western animation designs. The rest follow the Japanese school anime brief.
+For walking patrols, `at` and `to` define the two ends. An optional `pause` in seconds
+adds gradual starts and stops, with the idle facing `face` at each end. Rebuild the
+rig when adding a route to a stationary member so it has a walk clip and stride.
 The pack step reads the compressed rigs directly from `assets/people/community/`.
 To rebuild those files, extract the named originals from `Tripo-SPCC-Community-32.zip`
 to `data/raw/community/` and run the following with Blender Python.

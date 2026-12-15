@@ -487,7 +487,7 @@ function conservatory({ block, rod, palm, oval, sign, put }) {
     }
     sign(
       cx - 4,
-      y + 2.53,
+      y + 3.8,
       h,
       -Math.PI / 2,
       ['旱生植物室', '展覽植物室', '濕生植物室'][bay + 1],
