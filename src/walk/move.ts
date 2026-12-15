@@ -37,11 +37,19 @@ export function continuousGround(
 ) {
   const dx = X - from.X,
     dy = Y - from.Y;
-  const steps = Math.ceil(Math.hypot(dx, dy) / 0.16);
-  let previous = ground(from.X, from.Y);
+  const length = Math.hypot(dx, dy);
+  if (!length) return true;
+  // A frame and its look-ahead usually span just over one probe. Do not
+  // dilute a continuous drop by redistributing the samples over that span.
+  let previous = ground(from.X, from.Y),
+    prior = previous;
+  const half = PROBE / 2;
+  const steps = Math.ceil(length / half);
   for (let i = 1; i <= steps; i++) {
-    const height = ground(from.X + (dx * i) / steps, from.Y + (dy * i) / steps);
-    if (Math.abs(height - previous) > 0.26) return false;
+    const t = Math.min(1, (i * half) / length);
+    const height = ground(from.X + dx * t, from.Y + dy * t);
+    if (Math.abs(height - previous) > 0.26 || Math.abs(height - prior) > 0.26) return false;
+    prior = previous;
     previous = height;
   }
   return true;

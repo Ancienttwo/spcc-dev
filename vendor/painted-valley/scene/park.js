@@ -1,6 +1,6 @@
 import * as T from 'three';
 import park from '../../../data/walk/park.json';
-import { parkSections, landings, flight, hasRailing } from '../../../src/walk/streets.ts';
+import { parkSections, landings, flight, landingOutline, railSpan } from '../../../src/walk/streets.ts';
 import { assembly, badge, placard } from './scenery.js';
 
 const palette = {
@@ -170,58 +170,22 @@ function deckTop(put, shape, h, mouths) {
 // Each approach owns one open chord. Only the arcs between adjacent
 // approaches carry railings, including the short inside corner of a fork.
 function buildLandings({ put, rod, block }) {
-  for (const { x, y, h, radius, mouths } of landings) {
+  for (const node of landings) {
+    const { x, y, h, radius, mouths } = node;
     const wood = mouths.some((m) => isBoardwalk(m.section));
-    const shape = new T.Shape();
-    const point = (angle, r = radius) => [x + r * Math.cos(angle), y + r * Math.sin(angle)];
-    const edges = mouths.map(({ angle, half, trim, section, start }) => {
-      const spread = Math.atan2(half, trim);
-      const side = start ? 1 : -1;
-      function end(sign) {
-        const a = angle + sign * spread;
-        const inward = angle + (sign * Math.PI) / 2;
-        const [u, w] = point(a);
-        return {
-          angle: a,
-          rail: hasRailing(section, -sign * side, start),
-          xy: [u - 0.1 * Math.cos(inward), w - 0.1 * Math.sin(inward)],
-        };
-      }
-      return { right: end(-1), left: end(1) };
-    });
-    shape.moveTo(...point(edges[0].right.angle));
-    for (const [i, edge] of edges.entries()) {
-      shape.lineTo(...point(edge.left.angle));
-      const next = edges[(i + 1) % edges.length].right;
-      const turn = T.MathUtils.euclideanModulo(next.angle - edge.left.angle, 2 * Math.PI);
-      const n = Math.ceil(turn / 0.29);
-      let prev = edge.left.xy;
-      for (let j = 1; j <= n; j++) {
-        const angle = edge.left.angle + (turn * j) / n;
-        const p = j === n ? next.xy : point(angle, radius - 0.1);
-        shape.lineTo(...point(angle));
-        if ((edge.left.rail && next.rail) || mouths.length > 2) {
-          if (j === 1 && !edge.left.rail) rod('pine', [...prev, h - 0.1], [...prev, h + 1.08], 0.048);
-          if (j === n && !next.rail) rod('pine', [...p, h - 0.1], [...p, h + 1.08], 0.048);
-          const du = p[0] - prev[0],
-            dv = p[1] - prev[1];
-          block(
-            wood ? 'bark' : 'granite',
-            (prev[0] + p[0]) / 2,
-            (prev[1] + p[1]) / 2,
-            h + 0.031,
-            Math.hypot(du, dv) + 0.015,
-            0.165,
-            0.062,
-            Math.atan2(dv, du),
-          );
-          if (j < n && (j % 3 === 0 || j === Math.ceil(n / 2)))
-            rod('pine', [...p, h - 0.1], [...p, h + 1.08], 0.048);
-          for (const z of [0.31, 0.64, 1.08])
-            rod(z > 1 ? 'timber' : 'pine', [...prev, h + z], [...p, h + z], z > 1 ? 0.07 : 0.028);
-        }
-        prev = p;
-      }
+    const { rim, rails } = landingOutline(node);
+    const shape = new T.Shape(rim.map(([u, w]) => new T.Vector2(u, w)));
+    for (const { from, to, postStart, postEnd } of rails) {
+      if (postStart) rod('pine', [...from, h - 0.1], [...from, h + 1.08], 0.048);
+      if (postEnd) rod('pine', [...to, h - 0.1], [...to, h + 1.08], 0.048);
+      const du = to[0] - from[0], dv = to[1] - from[1];
+      block(
+        wood ? 'bark' : 'granite',
+        (from[0] + to[0]) / 2, (from[1] + to[1]) / 2, h + 0.031,
+        Math.hypot(du, dv) + 0.015, 0.165, 0.062, Math.atan2(dv, du),
+      );
+      for (const z of [0.31, 0.64, 1.08])
+        rod(z > 1 ? 'timber' : 'pine', [...from, h + z], [...to, h + z], z > 1 ? 0.07 : 0.028);
     }
     if (wood) deckTop(put, shape, h, mouths);
     const slab = new T.ExtrudeGeometry(shape, { depth: wood ? 0.348 : 0.42, bevelEnabled: false })
@@ -313,10 +277,9 @@ function walks(parts) {
     }
     if (name === 'Lakeside') for (const t of [0.1, 0.5, 0.9]) rod('shale', at(t, 0, -6), at(t, 0, -0.37), 0.28);
     for (const side of [-1, 1]) {
-      if (!hasRailing(section, side, true)) continue;
-      const x = side * (width / 2 - 0.1);
-      const start = 0,
-        end = 1;
+      const span = railSpan(section, side);
+      if (!span) continue;
+      const x = span.offset, start = span.lo / length, end = span.hi / length;
       const posts = Math.ceil(length / 1.65);
       for (let k = 0; k <= posts; k++) {
         const t = T.MathUtils.lerp(start, end, k / posts);

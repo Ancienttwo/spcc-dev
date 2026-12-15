@@ -1,6 +1,6 @@
 import * as T from 'three';
 import { assembly, badge, placard } from './scenery.js';
-import { sections, flight, hasRailing } from '../../../src/walk/streets.ts';
+import { sections, flight, railSpan } from '../../../src/walk/streets.ts';
 import { stops } from '../../../src/walk/tram.ts';
 
 const colors = {
@@ -163,12 +163,9 @@ function streets(site, celFor, { box, put }) {
       for (let d = 0; d < length - 2; d += 4) beam('ivory', width / 2 + road / 2, -0.064, d, d + 1.9, 0.103, 0.012);
     }
     for (const side of [-1, 1]) {
-      const x = side * edge;
-      const openA = !hasRailing(section, side, true),
-        openB = !hasRailing(section, side, false);
-      if (openA && openB) continue;
-      const lo = openA ? 1.4 : 0,
-        hi = openB ? length - 1.4 : length;
+      const rail = railSpan(section, side);
+      if (!rail) continue;
+      const { lo, hi, offset: x } = rail;
       const spans = Math.ceil((hi - lo) / 1.55);
       for (let k = 0; k <= spans; k++) {
         const d = lo + ((hi - lo) * k) / spans;
