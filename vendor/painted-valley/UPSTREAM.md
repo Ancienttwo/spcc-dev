@@ -54,3 +54,8 @@ Outdoor foliage shaders clear the line of sight between the walker and the camer
 The park and tram paths share rail spans and landing arcs with pedestrian collision
 in `src/walk/streets.ts`. Indoor actors register their positions before the camera
 test so an off-screen person still occupies the same space.
+
+Local `scene/practice.js` uses a temporary camera and equipment on the existing
+indoor scene while the walk is paused. It borrows the school meshes, textures
+and character rig, and frees the session's own resources on exit. Rules and
+activity locations live in `src/walk/activities.ts`.

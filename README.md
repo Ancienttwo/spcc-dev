@@ -40,7 +40,7 @@ On touchscreens, slide on the left to move and drag on the right to look around.
 Press F or tap at the front gate (3/F) or courtyard (2/F). Walk the stairs at the end of each
 corridor. Take the left flight up or the right flight down, cross the landing and turn back.
 The map lists the imagined rooms. Two covered walks link Main 3/F to East 5/F and Main 2/F to
-East 4/F. Walk west from Main 2/F to the sports hall. The sports equipment is scenery.
+East 4/F. Walk west from Main 2/F to the sports hall. Press F or tap to practise shooting there.
 
 從正門進入主樓 3 樓，左邊第一間是中三課室。點按倒數下的地點打開校園手帳，可以走到房間、直接前往門口，或跳到下一時段。
 數學、科學和美術課可按 F 答題。小息去圖書館、午膳去飯堂、放學前去音樂室，與同學對話。回憶保存在本機瀏覽器中。
@@ -56,6 +56,26 @@ bird calls and tram sounds are synthesized. Cantonese playback is optional and
 uses a local Cantonese voice when available on the device.
 Classmates share the uniform rigs and have twelve different looks. Four teachers use
 independent models. All activities and dialogue are fictional.
+
+### 同學與活動 / Friends and clubs
+
+點開校園手帳，選「同學與活動」，便可前往體育館、乒乓球室或音樂室。到場後按 F 或點畫面上的活動。
+合奏時段的音樂室會另外顯示「彈鋼琴」。按 Esc 或右上角的關閉鍵返回原地。
+
+| 活動   | 玩法                                                                 |
+| ------ | -------------------------------------------------------------------- |
+| 籃球   | 指針進入金色區域時按空格或點投籃，每局五球。                         |
+| 乒乓球 | 按空格或點發球，等球落台，在金色區域內回擊，目標是連續八球。         |
+| 鋼琴   | 按提示彈奏或切換自由彈奏。白鍵為 A S D F G H J K，黑鍵為 W E T Y U。 |
+
+Open **Friends & clubs** in the school diary or walk to the sports hall, a table tennis
+room or a music room. Tap the activity or press F. During club time use the separate
+piano button. Space or a tap shoots or returns the ball in the gold zone. The piano
+supports a guided melody and free play. Press Escape or close the activity to continue
+walking. A completed round with a positive score or a completed melody earns one heart
+per activity per school day. Replays keep the better score. Three hearts with a friend
+unlock a challenge, and six unlock a harder variation. Memories and daily bests live in
+the browser alongside the existing conversations.
 
 從後門沿纜車徑上行至麥當勞道站，或下行經天橋前往堅尼地道站。岔路向東沿堅尼地道通往香港公園。
 走到站台按 F 或點「乘車」選目的地。途中按 F 切換車外、車廂及車頭視角。地圖也可直接選站。

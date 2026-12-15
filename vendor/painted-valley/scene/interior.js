@@ -23,6 +23,7 @@ import {
 import { circulation } from './schoolStairs.js';
 import { sportsHall } from './sportsHall.js';
 import { schoolLife } from './schoolLife.js';
+import { practiceView } from './practice.js';
 import { furnish } from './schoolFurniture.js';
 
 function painted(w, h, draw) {
@@ -553,5 +554,8 @@ export function interiorView(renderer,people,nearbyPeople,crowd) {
     renderer.setRenderTarget(null);
     renderer.render(scene, camera);
   }
-  return { draw, leave };
+  function practice(venue) {
+    return practiceView(renderer, scene, people, venue, [core, gym, ...floors.values()]);
+  }
+  return { draw, leave, practice };
 }

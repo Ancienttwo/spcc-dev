@@ -1,4 +1,15 @@
 import { describe, expect, it } from "vitest";
+import {
+  advanceRound,
+  clubIds,
+  clubs,
+  createRound,
+  hit,
+  phrases,
+  playNote,
+  shotSeconds,
+  venueAt,
+} from "../src/walk/activities";
 import { type Location, Walk } from "../src/walk/controller";
 import { Crowd } from "../src/walk/crowd";
 import { WalkGrid } from "../src/walk/grid";
@@ -60,6 +71,7 @@ function recordingScene() {
   };
   const scene: SceneApi = {
     ready: true,
+    practice: () => ({ draw() {}, close() {} }),
     crowd: new Crowd(),
     drawInside: () => {},
     setWeather: () => {},
@@ -481,4 +493,66 @@ it("lets a passing walker go round the player on the open side", () => {
   const lane = crowd.pass(0, 0, 0, 0, 0, (x) => x < 0);
   expect(lane.x).toBeLessThan(-0.62);
   expect(lane.y).toBe(0);
+});
+
+describe("Club practice", () => {
+  it("lands at usable equipment in each club without changing the school clock", () => {
+    const { scene } = recordingScene();
+    const visits: Location[] = [];
+    const walk = new Walk(scene, openGrid(), "boy", (p) => visits.push(p));
+    for (const kind of clubIds) {
+      walk.goToClub(kind);
+      const place = visits.at(-1);
+      expect(place?.period?.venue?.kind).toBe(kind);
+      expect(place?.period?.seconds).toBe(BREAK);
+      expect(indoorOpen(clubs[kind].floor, walk.pos.X, walk.pos.Y)).toBe(true);
+    }
+    expect(venueAt("east", 0, "east-0-2")?.kind).toBe("table");
+    expect(venueAt("east", 4, "east-4-0")?.kind).toBe("piano");
+    expect(venueAt("main", 3, "main-3-1")).toBeUndefined();
+  });
+
+  it("counts each basket once as it crosses the rim and stops after five shots", () => {
+    const s = createRound("basketball");
+    for (let i = 0; i < 5; i++) {
+      if (i !== 1) advanceRound(s, 0.59);
+      hit(s);
+      hit(s);
+      expect(s.attempts).toBe(i + 1);
+      advanceRound(s, shotSeconds - 0.01);
+      expect(s.score).toBe(i > 1 ? i - 1 : i);
+      advanceRound(s, 0.02);
+      advanceRound(s, 0.72);
+    }
+    expect(s).toMatchObject({ phase: "over", score: 4, attempts: 5 });
+  });
+  it("ends an early or missed return and allows eight timed exchanges", () => {
+    const early = createRound("table");
+    hit(early);
+    hit(early);
+    expect(early.phase).toBe("over");
+    const late = createRound("table");
+    hit(late);
+    advanceRound(late, 1.1);
+    expect(late.phase).toBe("over");
+    const s = createRound("table");
+    hit(s);
+    for (let n = 0; n < 8; n++) {
+      advanceRound(s, 0.93);
+      hit(s);
+      hit(s);
+      advanceRound(s, 1.2);
+    }
+    expect(s).toMatchObject({ phase: "over", score: 8 });
+  });
+  it("starts over after a wrong piano note and accepts each unlocked phrase", () => {
+    for (const phrase of phrases) {
+      const s = createRound("piano");
+      playNote(s, phrase, phrase[0]);
+      playNote(s, phrase, 1);
+      expect(s.score).toBe(0);
+      for (const note of phrase) playNote(s, phrase, note);
+      expect(s).toMatchObject({ phase: "over", score: phrase.length });
+    }
+  });
 });

@@ -1,5 +1,7 @@
 import { type RefObject, useEffect, useState } from "react";
 import { Icon, Panel } from "./Campus";
+import { Practice } from "./Practice";
+import { type Club, clubIds, clubs, friends } from "./walk/activities";
 import { layoutAt, levelName } from "./walk/interior";
 import { type Period, type Session, timetable } from "./walk/schoolDay";
 
@@ -17,8 +19,7 @@ function clock(hour: number) {
   );
 }
 
-const ching = ["子晴", "Ching"] as const;
-const kaLong = ["家朗", "Ka Long"] as const;
+const { ching, kaLong } = friends;
 const scenes = {
   recess: {
     name: ching,
@@ -76,7 +77,17 @@ function activity(session: Session) {
   const id = session.id;
   if (id === "recess" || id === "lunch" || id === "club") return scenes[id];
 }
-type Memory = { day: number; id: keyof typeof scenes; choice: number };
+type Memory =
+  | { day: number; id: keyof typeof scenes; choice: number }
+  | { day: number; id: Club; score: number };
+function friendOf(m: Memory) {
+  return "choice" in m ? scenes[m.id].name : friends[clubs[m.id].friend];
+}
+function rank(hearts: number, en: boolean) {
+  if (hearts >= 6) return en ? "Close friends" : "摯友";
+  if (hearts >= 3) return en ? "Friends" : "好友";
+  return en ? "Classmates" : "同學";
+}
 const saveKey = "spcc.memories.v1";
 function readBook(): Memory[] {
   try {
@@ -88,8 +99,11 @@ function readBook(): Memory[] {
           m &&
           Number.isSafeInteger(m.day) &&
           m.day >= 0 &&
-          Object.hasOwn(scenes, m.id) &&
-          (m.choice === 0 || m.choice === 1),
+          ((Object.hasOwn(scenes, m.id) && (m.choice === 0 || m.choice === 1)) ||
+            (clubIds.includes(m.id) &&
+              !("choice" in m) &&
+              Number.isSafeInteger(m.score) &&
+              m.score > 0)),
       )
     )
       return entries;
@@ -134,6 +148,7 @@ export function DayBook({
   period,
   en,
   sound,
+  goToClub,
   nextSession,
   goToSession,
   dialog,
@@ -143,17 +158,61 @@ export function DayBook({
   en: boolean;
   goToSession?: () => void;
   sound: boolean;
+  goToClub?: (kind: Club) => void;
   nextSession?: () => void;
   dialog: RefObject<HTMLDialogElement | null>;
   action: () => void;
 }) {
   const [book, setBook] = useState(readBook);
+  const [practicePage, setPracticePage] = useState(false);
   const [temporary, setTemporary] = useState(false);
   if (!period) return null;
   const { session, day, here } = period;
   const lang = en ? 1 : 0;
   const event = here ? activity(session) : undefined;
-  const chosen = book.find((m) => m.id === session.id && m.day === day);
+  const entry = book.find((m) => m.id === session.id && m.day === day);
+  const chosen = entry && "choice" in entry ? entry : undefined;
+  const hearts = (name: typeof ching | typeof kaLong) =>
+    book.filter((m) => friendOf(m) === name).length;
+  const best = (kind: Club) =>
+    book.reduce((v, m) => (m.id === kind && "score" in m ? Math.max(v, m.score) : v), 0);
+  function save(updated: Memory[]) {
+    setBook(updated);
+    try {
+      localStorage.setItem(saveKey, JSON.stringify(updated));
+    } catch {
+      setTemporary(true);
+    }
+  }
+  const venue = period.venue;
+  function finish(score: number) {
+    if (!venue) return;
+    const id = venue.kind;
+    const old = book.find((m) => m.day === day && m.id === id);
+    if (old && "score" in old && old.score >= score) return;
+    save([...book.filter((m) => m !== old), { day, id, score }]);
+  }
+  const past = book
+    .filter((m) => m.day < day && m.id === session.id && "choice" in m)
+    .sort((a, b) => b.day - a.day)[0];
+  function greeting() {
+    if (!event) return "";
+    if (past && "choice" in past && session.id === "lunch") {
+      const dish = event.options[past.choice]?.[lang];
+      return en
+        ? `You had ${dish} last time. Same again or fancy a change?`
+        : `上次你食咗${dish}，今日照舊定試吓第二款？`;
+    }
+    if (hearts(event.name) >= 3 && session.id === "club")
+      return en
+        ? "I've saved a duet for us. Will you play or keep time?"
+        : "我留咗首二重奏畀我哋。今次你彈琴定打拍子？";
+    if (hearts(event.name) >= 3 && session.id === "recess")
+      return en
+        ? "I kept our usual table by the window. Help me date this photo?"
+        : "我留咗平時靠窗嗰張枱。幫我認吓呢張舊相？";
+    return event.line[lang];
+  }
   const title = en ? "School diary" : "校園手帳";
   return (
     <>
@@ -166,40 +225,129 @@ export function DayBook({
           </>
         }
       >
-        <h3>
-          {en ? "Day" : "第"} {day + 1}
-          {en ? "" : " 天"}　·　{en ? "Main block" : "主樓"}
-        </h3>
-        <ol className="day-list">
-          {timetable.map((s) => (
-            <li key={s.id} aria-current={s === session ? "step" : undefined}>
-              <time>{clock(s.hour)}</time>
-              <strong>{en ? s.en : s.zh}</strong>
-              <span>{destination(s, en)}</span>
-            </li>
-          ))}
-        </ol>
-        <p>
-          {en ? "Memories" : "回憶"}　{book.length}　
-          {[ching, kaLong].map((name) => (
-            <span key={name[0]}>
-              {name[lang]} ♥ {book.filter((m) => scenes[m.id].name === name).length}　
-            </span>
-          ))}
-        </p>
-        {book.length > 0 && (
-          <details>
-            <summary>{en ? "Read memories" : "翻閱回憶"}</summary>
-            {book
-              .slice()
-              .reverse()
-              .map((m) => (
-                <p key={m.day + m.id}>
-                  {scenes[m.id].name[lang]} · {scenes[m.id].replies[m.choice]?.[lang]}
-                </p>
-              ))}
-          </details>
-        )}
+        <div className="diary-switch">
+          <button type="button" aria-pressed={!practicePage} onClick={() => setPracticePage(false)}>
+            {en ? "Timetable" : "今日課表"}
+          </button>
+          <button type="button" aria-pressed={practicePage} onClick={() => setPracticePage(true)}>
+            {en ? "Friends & clubs" : "同學與活動"}
+          </button>
+        </div>
+        <div hidden={practicePage}>
+          <h3>
+            {en ? "Day" : "第"} {day + 1}
+            {en ? "" : " 天"}　·　{en ? "Main block" : "主樓"}
+          </h3>
+          <ol className="day-list">
+            {timetable.map((s) => (
+              <li key={s.id} aria-current={s === session ? "step" : undefined}>
+                <time>{clock(s.hour)}</time>
+                <strong>{en ? s.en : s.zh}</strong>
+                <span>{destination(s, en)}</span>
+              </li>
+            ))}
+          </ol>
+          {goToSession && !here && (
+            <button
+              type="button"
+              className="enter"
+              onClick={(e) => {
+                e.currentTarget.closest("dialog")?.close();
+                goToSession();
+              }}
+            >
+              {en ? "Go to " : "前往"}
+              {destination(session, en)}
+              {session.floor !== null ? (en ? " door" : "門口") : ""}
+              <Icon name="next" />
+            </button>
+          )}
+          {nextSession && (
+            <button
+              className="skip-period"
+              type="button"
+              onClick={(e) => {
+                e.currentTarget.closest("dialog")?.close();
+                nextSession();
+              }}
+            >
+              {session.id === "home"
+                ? en
+                  ? "Next school day"
+                  : "翌日返學"
+                : en
+                  ? "Skip to next period"
+                  : "前往下一時段"}{" "}
+              <Icon name="next" />
+            </button>
+          )}
+        </div>
+        <div hidden={!practicePage}>
+          <section className="friendships">
+            <h3>
+              {en ? "Friends & memories" : "同學與回憶"}　{book.length}
+            </h3>
+            {[ching, kaLong].map((name) => (
+              <div key={name[0]}>
+                <strong>{name[lang]}</strong>
+                <span>{rank(hearts(name), en)}</span>
+                <span>♥ {hearts(name)}</span>
+              </div>
+            ))}
+            <small>
+              {en
+                ? "Earn one heart per activity each day. Three hearts unlock a challenge."
+                : "每項活動每天可得一顆心，累積三顆心解鎖好友挑戰。"}
+            </small>
+          </section>
+          {goToClub && (
+            <section className="club-list">
+              <h3>{en ? "Practise together" : "一起練習"}</h3>
+              {clubIds.map((kind) => {
+                const info = clubs[kind];
+                return (
+                  <button
+                    type="button"
+                    key={kind}
+                    className="spot"
+                    data-club={kind}
+                    onClick={(e) => {
+                      e.currentTarget.closest("dialog")?.close();
+                      goToClub(kind);
+                    }}
+                  >
+                    <span>
+                      {info.label[lang]}
+                      <small>
+                        {levelName(info.floor)} · {info.location[lang]} ·{" "}
+                        {friends[info.friend][lang]}
+                      </small>
+                    </span>
+                    {best(kind) > 0 && <b>{best(kind)}</b>}
+                    <Icon name="next" />
+                  </button>
+                );
+              })}
+            </section>
+          )}
+          {book.length > 0 && (
+            <details>
+              <summary>{en ? "Read memories" : "翻閱回憶"}</summary>
+              {book
+                .slice()
+                .reverse()
+                .map((m) => (
+                  <p key={m.day + m.id}>
+                    {en ? "Day" : "第"} {m.day + 1}
+                    {en ? "" : " 天"}　{friendOf(m)[lang]} ·{" "}
+                    {"choice" in m
+                      ? scenes[m.id].replies[m.choice]?.[lang]
+                      : `${clubs[m.id].label[lang]} · ${m.score}`}
+                  </p>
+                ))}
+            </details>
+          )}
+        </div>
         {temporary && (
           <p role="status">
             {en
@@ -207,41 +355,29 @@ export function DayBook({
               : "無法儲存，回憶只保留至離開遊戲。"}
           </p>
         )}
-        {goToSession && !here && (
-          <button
-            type="button"
-            className="enter"
-            onClick={(e) => {
-              e.currentTarget.closest("dialog")?.close();
-              goToSession();
-            }}
-          >
-            {en ? "Go to " : "前往"}
-            {destination(session, en)}
-            {session.floor !== null ? (en ? " door" : "門口") : ""}
-            <Icon name="next" />
-          </button>
-        )}
-        {nextSession && (
-          <button
-            className="skip-period"
-            type="button"
-            onClick={(e) => {
-              e.currentTarget.closest("dialog")?.close();
-              nextSession();
-            }}
-          >
-            {session.id === "home"
-              ? en
-                ? "Next school day"
-                : "翌日返學"
-              : en
-                ? "Skip to next period"
-                : "前往下一時段"}{" "}
-            <Icon name="next" />
-          </button>
-        )}
       </Panel>
+      {venue && (
+        <>
+          {!event && (
+            <button type="button" className="door-action start-practice" onClick={action}>
+              <kbd>F</kbd>
+              {clubs[venue.kind].label[lang]}
+              <Icon name="next" />
+            </button>
+          )}
+          <Practice
+            key={venue.kind}
+            venue={venue}
+            en={en}
+            sound={sound}
+            dialog={dialog}
+            alternative={!!event}
+            hearts={hearts(friends[clubs[venue.kind].friend])}
+            best={best(venue.kind)}
+            finish={finish}
+          />
+        </>
+      )}
       {event && (
         <>
           <button type="button" className="door-action" onClick={action}>
@@ -258,14 +394,11 @@ export function DayBook({
                 </button>
               </header>
               <h3>
-                {destination(session, en)} · ♥{" "}
-                {book.filter((m) => scenes[m.id].name[0] === event.name[0]).length}
+                {destination(session, en)} · ♥ {hearts(event.name)}
               </h3>
-              <p>{chosen ? event.replies[chosen.choice]?.[lang] : event.line[lang]}</p>
+              <p>{chosen ? event.replies[chosen.choice]?.[lang] : greeting()}</p>
               {sound && !en && (
-                <Cantonese
-                  line={chosen ? (event.replies[chosen.choice]?.[0] ?? "") : event.line[0]}
-                />
+                <Cantonese line={chosen ? (event.replies[chosen.choice]?.[0] ?? "") : greeting()} />
               )}
               {chosen ? (
                 <button type="submit" className="enter">
@@ -280,13 +413,7 @@ export function DayBook({
                     onClick={() => {
                       const id = session.id;
                       if (id !== "lunch" && id !== "club" && id !== "recess") return;
-                      const updated: Memory[] = [...book, { day, id, choice }];
-                      setBook(updated);
-                      try {
-                        localStorage.setItem(saveKey, JSON.stringify(updated));
-                      } catch {
-                        setTemporary(true);
-                      }
+                      save([...book, { day, id, choice }]);
                     }}
                   >
                     {o[lang]}

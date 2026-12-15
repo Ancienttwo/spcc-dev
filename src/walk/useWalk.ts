@@ -1,6 +1,7 @@
 // Brings up the walk once the scene and the walk grid are both in, and hands the page what it needs.
 import { useCallback, useEffect, useRef, useState } from "react";
 import { GATE } from "../site";
+import type { Club } from "./activities";
 import { SchoolBell } from "./bell";
 import { type Location, Walk } from "./controller.ts";
 import { loadWalk, type Spot, type WalkGrid } from "./grid.ts";
@@ -207,6 +208,7 @@ export function useWalk(canvas: React.RefObject<HTMLCanvasElement | null>) {
         bell.ring(true);
       }
     },
+    goToClub: (kind: Club) => walk.current?.goToClub(kind),
     goToSession: () => walk.current?.goToSession(),
     nextSession: () => walk.current?.nextSession(),
     turnAround: () => walk.current?.turnAround(),
