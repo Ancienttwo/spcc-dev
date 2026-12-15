@@ -988,8 +988,8 @@ function makeDrawnStudent(kind) {
 // spcc-dev people: the Tripo people, rigged by tools/characters/rig_m2m.py on the Mesh2Motion skeleton (CC0) with
 // its idle, walk and run clips; each glb's scene extras give the metres one walk and one run cycle cover. They face +z in their own frame and are painted with the
 // buildings' two-tone shader plus skinning. They stay off the sun layer: they cast simple ground shadows instead.
-const PEOPLE = ['boy', 'girl', 'father', 'mother', ...castAssets];
-Object.assign(INK, { m_person_boy: 0.358, m_person_girl: 0.384, m_person_headmistress: 0.41, m_person_father: 0.436, m_person_mother: 0.462 });
+const PEOPLE = ['boy', 'girl', 'principal', 'father', 'mother', ...castAssets];
+Object.assign(INK, { m_person_boy: 0.358, m_person_girl: 0.384, m_person_principal: 0.41, m_person_father: 0.436, m_person_mother: 0.462 });
 const served = new Set(((await (await fetch(base + 'manifest.json')).json()).files ?? []).map((f) => f.path));
 await Promise.all(
   PEOPLE.filter((n) => served.has(`people/spcc_${n}.glb`)).map(async (n) => {
@@ -1032,7 +1032,7 @@ function standPerson(name, X, Y, heading, t) {
   root.position.set(X, heightAt(X, z), z);
   root.rotation.y = Math.PI - heading;
   if (act.idle) act.idle.time = t;
-  const slot = name==='father'?1:2;
+  const slot = ['principal', 'father', 'mother'].indexOf(name);
   field.ground.uniforms.uGuests.value[slot].set(X, z, 0.75, 1.4);
 }
 const TURN = Math.PI * 2;
@@ -1070,7 +1070,9 @@ function makeStudent(kind) {
     strides: { walk: root.userData.walk_stride, run: root.userData.run_stride },
   };
 }
-// The gate parents are always available. The principal loads with the neighbourhood.
+// The principal welcomes whoever comes in at the MacDonnell Road front gate; two parents wait beside her.
+// Nobody walks into anybody: there is no collision with people yet.
+if (people.principal) standPerson('principal', 18, -10.2, Math.PI, 0.5);
 if (people.father) standPerson('father', 16.3, -12.6, Math.atan2(1.7, 2.4), 1.2);
 if (people.mother) standPerson('mother', 19.8, -12.8, Math.atan2(-1.8, 2.6), 2.1);
 tick(1 / 30);

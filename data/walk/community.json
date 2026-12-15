@@ -1,5 +1,4 @@
 [
-  {"id":"headmistress","zh":"校长","height":1.64,"role":"principal","at":[18,-10.2],"face":3.14159},
   {"id":"coach","zh":"体育老师","height":1.81,"role":"relaxed","floor":2,"at":[-30,17],"face":3},
   {"id":"librarian","zh":"图书管理员","height":1.61,"role":"principal","floor":3,"at":[7.35,4.6],"face":-1.57},
   {"id":"caretaker","zh":"校工","height":1.66,"role":"broad","floor":0,"at":[6.1,15.1],"face":3},
@@ -8,7 +7,7 @@
   {"id":"labtech","zh":"实验室技术员","height":1.72,"role":"relaxed","floor":2,"at":[6.7,5.8],"face":-1.25},
   {"id":"musicteacher","zh":"外籍音乐老师","height":1.68,"role":"relaxed","floor":3,"at":[5.3,14.9],"face":-2.3},
   {"id":"artteacher","zh":"美术老师","height":1.75,"role":"relaxed","floor":2,"at":[-6.8,14.5],"face":2.5},
-  {"id":"itteacher","zh":"外籍电脑老师","height":1.74,"role":"briefing","floor":1,"at":[-6.3,14.55],"face":1.92},
+  {"id":"itteacher","zh":"外籍电脑老师","height":1.74,"role":"relaxed","floor":1,"at":[-6.3,14.55],"face":1.92},
   {"id":"coachwoman","zh":"女体育老师","height":1.69,"role":"relaxed","floor":0,"at":[27.7,5.8],"face":1.55},
   {"id":"porter","zh":"门房职员","height":1.7,"role":"broad","at":[22,-7.4],"face":-2.2},
   {"id":"dadgrey","zh":"西装爸爸","height":1.77,"role":"father","at":[12,-9.9],"face":1.45},

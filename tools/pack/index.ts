@@ -53,7 +53,7 @@ async function packPeople(raw: string, out: string) {
     return;
   await mkdir(join(out, "people"), { recursive: true });
   for (const name of await readdir(dir))
-    if (name !== "spcc_principal.glb" && /^spcc_[a-z]+\.glb$/.test(name))
+    if (/^spcc_[a-z]+\.glb$/.test(name))
       await writeFile(
         join(out, "people", name),
         await packPerson(

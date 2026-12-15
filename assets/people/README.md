@@ -34,8 +34,6 @@ These models were made with Tripo. Tripo's terms (section 5.2.1) give the person
 when it was made on a paid plan, and keep them with Tripo when it was made on the free plan. Check which plan made
 each model before the repository is made public. Mesh2Motion's skeleton and its animation clips are CC0.
 
-The 36 independent Tripo Studio community rigs in `community/` are already
-compressed for the game. The new headmistress takes the gate position of the
-original principal, whose source and rig remain archived here. The originals
-for this batch are in `Tripo-SPCC-Community-36.zip`. See `tools/README.md`
-for the rig and packing commands.
+The 35 independent Tripo Studio community rigs in `community/` are already
+compressed for the game. The original illustrated principal stays at the gate.
+See `tools/README.md` for the rig and packing commands.

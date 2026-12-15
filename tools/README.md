@@ -119,7 +119,7 @@ such as `idle.001`. Students need all three actions and parents can use just an 
 Check the orientation, foot height and root movement in the walk after packing. The packer resizes character textures to WebP and simplifies classroom assets.
 
 The Tripo source meshes and the rigged models are in `assets/people/` (see its README; check Tripo's terms
-before the repo goes public). The pack step excludes the retired principal and serves the other rigs in `data/build/scene/people/` as `people/`, so
+before the repo goes public). The pack step serves the rigs in `data/build/scene/people/` as `people/`, so
 copy `assets/people/rigged/*.glb` there; without them the walk draws the stand-in student from PR 5. The
 principal and the parents stand at the MacDonnell Road front gate.
 
@@ -147,7 +147,7 @@ The roster in `data/walk/community.json` assigns each fictional character a heig
 idle pose and location. A destination adds a walking route or a run. The two visiting
 teachers use Western animation designs. The rest follow the Japanese school anime brief.
 The pack step reads the compressed rigs directly from `assets/people/community/`.
-To rebuild those files, extract the named originals from `Tripo-SPCC-Community-36.zip`
+To rebuild those files, extract the named originals from `Tripo-SPCC-Community-35.zip`
 to `data/raw/community/` and run the following with Blender Python.
 
 ```sh

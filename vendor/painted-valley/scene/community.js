@@ -103,8 +103,6 @@ export function community(loader, base, field, outdoorMaterial) {
     const indoor = floor !== undefined;
     const small = camera.aspect < 0.85;
     for (const a of cache.values()) a.root.visible = false;
-    const principal = field.ground.uniforms.uGuests.value[0];
-    principal.w = 0;
     if (!indoor && !field.uniforms.uWalker.value.w) return;
     const near = [];
     for (const [i, person] of roster.entries()) {
@@ -133,7 +131,6 @@ export function community(loader, base, field, outdoorMaterial) {
         ? elevation(wingAt(pose.x), floor)
         : (streetHeight(pose.x, pose.y) ?? field.heightAt(pose.x, toThreeZ(pose.y)));
       a.update(scene, pose, h, time, dt);
-      if (key === 'headmistress') principal.set(pose.x, toThreeZ(pose.y), 0.75, 1.4);
     }
     for (const [key, a] of cache) {
       if (cache.size <= (small ? 7 : 10)) break;

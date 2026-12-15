@@ -64,6 +64,34 @@ def load_mesh(path, height):
     return mesh
 
 
+def fit_coach(mesh, h):
+    # The source has a low waist and a large head. Move the knees, waist,
+    # shoulder and chin before fitting the skeleton so feet stay planted.
+    for v in mesh.data.vertices:
+        x, y, z = v.co / h
+        width = np.interp(z, [0, .36, .75, .81, 1], [.73, .75, .79, .68, .68])
+        v.co = h * Vector((x * width, y * width, np.interp(z,
+            [0, .08, .20, .36, .46, .74, .80, 1],
+            [0, .066, .263, .46, .54, .79, .862, 1])))
+
+
+def fit_computer_teacher(mesh, h):
+    # The source palms face forward. Distribute pronation along each forearm
+    # and preserve the cuff opening instead of twisting just the wrist.
+    for v in mesh.data.vertices:
+        x, y, z = v.co / h
+        t = np.clip((abs(x) - .295) / .104, 0, 1)
+        if not t:
+            continue
+        angle = math.copysign(t * 1.34, x)
+        c, s = math.cos(angle), math.sin(angle)
+        depth, up = y - .012, z - .728
+        scale = 1 - .19*t
+        v.co.y = h * (.012 + scale * (c*depth - s*up))
+        v.co.z = h * (.728 + scale * (s*depth + c*up))
+        v.co.x = h * (x - math.copysign(.24 * max(0, abs(x)-.39), x))
+
+
 def targets(src, mesh, h, community):
     """Joint positions (armature space, metres) for this body."""
     v = np.array([p.co for p in mesh.data.vertices])
@@ -82,6 +110,10 @@ def targets(src, mesh, h, community):
     for k, sg in (("l", 1), ("r", -1)):
         sh = Vector((0.10 * h * sg, 0.02 * h, 0.78 * h))
         tp = Vector((abs(tip.x) * sg, tip.y, tip.z))
+        if community and tip.z > .60*h:
+            # A horizontal sleeve turns about its centre, below the upper seam.
+            upper = v[(sg*v[:, 0] > .137*h) & (sg*v[:, 0] < .165*h) & (v[:, 2] > .54*h)]
+            sh = Vector((sg*.096*h, np.median(upper[:, 1]), np.median(upper[:, 2])+.008*h))
         T[f"upperarm_{k}"], T[f"lowerarm_{k}"], T[f"hand_{k}"], T[f"@tip_{k}"] = sh, sh.lerp(tp, 0.44), sh.lerp(tp, 0.82), tp
         T[f"thigh_{k}"] = Vector((0.055 * h * sg, 0, 0.55 * h))
         # Tripo exports vary from touching shoes to a wide A-stance. Centre
@@ -321,6 +353,15 @@ def skin(mesh, rig, T, h, hem, faculty, community):
         W[leg] = 0
         W[leg, DEFORM.index("thigh_" + side)] = thigh
         W[leg, DEFORM.index("calf_" + side)] = 1 - thigh
+        if community and T["@tip_"+side].z > .60*h:
+            # Blend across the deltoid instead of pinning the top of the
+            # sleeve to the clavicle when a T-pose arm comes down.
+            arm = (x*sign > .052) & (x*sign < .19) & (z > .60) & (z < .839)
+            t = np.clip((x[arm]*sign - .055) / .096, 0, 1)
+            t = t*t*(3-2*t)
+            W[arm] = 0
+            W[arm, DEFORM.index("spine_03")] = 1-t
+            W[arm, DEFORM.index("upperarm_"+side)] = t
     names = DEFORM
     # Protect the face and glasses of the Studio teachers during head turns.
     if faculty or community:
@@ -648,12 +689,23 @@ def main():
         a2[0].use_fake_user = True
     mesh = load_mesh(src_glb, h)
     community = "--community" in argv
+    model = os.path.basename(src_glb) if community else None
+    if model == "coach.glb":
+        fit_coach(mesh, h)
+    elif model == "itteacher.glb":
+        fit_computer_teacher(mesh, h)
+    if community and max(mesh.data.vertices, key=lambda v: v.co.x).co.z > .67*h:
+        # Restore a sloping shoulder line on broad, horizontal T-pose sleeves.
+        for v in mesh.data.vertices:
+            x, y, z = v.co / h
+            t = min(1, max(0, (abs(x) - .036) / .104))
+            v.co.z -= .026*h*t*t*(3-2*t)*np.interp(z, [.45, .60, .823, .856], [0, 1, 1, 0])
     T = targets(src, mesh, h, community)
     ref = pose_reference(src, T)
     for pb in src.pose.bones:  # back to rest; clips set their own pose
         pb.matrix_basis = Matrix()
     rig = build(src, ref, T)
-    if community:
+    if community and model not in ("labtech.glb", "florist.glb"):
         separate_cuffs(mesh, h)
     prepare_knees(mesh, h, hem)
     skin(mesh, rig, T, h, hem, role == "teacher", community)
