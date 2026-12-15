@@ -1033,7 +1033,9 @@ function makeStudent(kind) {
   if (!people[kind]) return makeDrawnStudent(kind);
   const { root, act } = makePerson(kind);
   root.visible = false;
-  if (!act.idle || !act.walk || !act.run) return makeDrawnStudent(kind);
+  // a student without all three clips, or without the strides rig_m2m.py writes, walks as the drawn stand-in
+  const { walk_stride: walk, run_stride: run } = root.userData;
+  if (!act.idle || !act.walk || !act.run || !(walk > 0) || !(run > 0)) return makeDrawnStudent(kind);
   for (const a of [act.walk, act.run]) a.setEffectiveTimeScale(0);
   return {
     model: root,
@@ -1056,7 +1058,7 @@ function makeStudent(kind) {
       root.visible = false;
       field.uniforms.uWalker.value.w = 0;
     },
-    strides: { walk: root.userData.walk_stride, run: root.userData.run_stride },
+    strides: { walk, run },
   };
 }
 // The principal welcomes whoever comes in at the MacDonnell Road front gate; two parents wait beside her.
