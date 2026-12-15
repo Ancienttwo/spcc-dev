@@ -3,6 +3,7 @@ export class SchoolBell {
   private audio?: AudioContext;
   private output?: GainNode;
   private steps?: AudioBuffer;
+  private stepGain?: GainNode;
   private readonly nextStep = [0, 0];
 
   enable() {
@@ -12,6 +13,9 @@ export class SchoolBell {
       this.audio = ctx;
       this.output = ctx.createGain();
       this.output.connect(ctx.destination);
+      this.stepGain = ctx.createGain();
+      this.stepGain.gain.value = 10 ** (-10 / 20);
+      this.stepGain.connect(this.output);
       void this.loadSteps(ctx).catch((error) => globalThis.reportError(error));
     }
     void this.audio.resume();
@@ -50,7 +54,8 @@ export class SchoolBell {
   footfall(indoor: boolean, right: boolean) {
     const ctx = this.audio,
       output = this.output;
-    if (!ctx || !output?.gain.value || ctx.state !== "running" || !this.steps) return;
+    if (!ctx || !output?.gain.value || ctx.state !== "running" || !this.steps || !this.stepGain)
+      return;
     // Six concrete then six wood recordings. Adjacent quarter-second slots
     // are left/right pairs with silence at the end to isolate each impact.
     const side = right ? 1 : 0;
@@ -59,7 +64,7 @@ export class SchoolBell {
     this.nextStep[side] = (pair + 1) % 3;
     const source = ctx.createBufferSource();
     source.buffer = this.steps;
-    source.connect(output);
+    source.connect(this.stepGain);
     source.start(0, slot * 0.25, 0.24);
   }
   ambient(aboard: boolean, weather: string) {
