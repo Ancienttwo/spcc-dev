@@ -6,6 +6,7 @@ import { access, copyFile, mkdir, readdir, readFile, rm, stat, writeFile } from 
 import { join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import { gzipSync } from "node:zlib";
+import roster from "../../data/walk/community.json";
 import { encodeHeight, HEIGHT_OFFSET, HEIGHT_STEP } from "../../src/scene/terrainPack.ts";
 import { checkBudget, formatReport, type SizedFile } from "./budget.ts";
 import { packGlb, packPerson, type Simplify } from "./glb.ts";
@@ -66,6 +67,16 @@ async function packPeople(raw: string, out: string) {
       );
 }
 
+// Community rigs are packed separately and fetched only near their assigned location.
+async function copyCommunity(out: string) {
+  const dir = fileURLToPath(new URL("../../assets/people/community/", import.meta.url));
+  await mkdir(join(out, "community"), { recursive: true });
+  for (const { id } of roster) {
+    const file = `${id}.glb`;
+    await copyFile(join(dir, file), join(out, "community", file));
+  }
+}
+
 async function copyJson(raw: string, out: string) {
   for (const name of await readdir(raw))
     if (name.endsWith(".json")) await copyFile(join(raw, name), join(out, name));
@@ -97,6 +108,7 @@ await Promise.all([
   packTerrain(raw, out),
   packGlbs(raw, out),
   packPeople(raw, out),
+  copyCommunity(out),
   copyJson(raw, out),
 ]);
 await copyWalk(out);

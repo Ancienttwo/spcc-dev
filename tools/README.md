@@ -119,7 +119,7 @@ such as `idle.001`. Students need all three actions and parents can use just an 
 Check the orientation, foot height and root movement in the walk after packing. The packer resizes character textures to WebP and simplifies classroom assets.
 
 The Tripo source meshes and the rigged models are in `assets/people/` (see its README; check Tripo's terms
-before the repo goes public). The pack step serves whatever is in `data/build/scene/people/` as `people/`, so
+before the repo goes public). The pack step serves the rigs in `data/build/scene/people/` as `people/`, so
 copy `assets/people/rigged/*.glb` there; without them the walk draws the stand-in student from PR 5. The
 principal and the parents stand at the MacDonnell Road front gate.
 
@@ -141,6 +141,21 @@ neck cuts and pivots fit each head to a uniform. Recalibrate these values for ne
 exports. Teachers use a dedicated stance, idle clip and live classroom gestures.
 The four teachers and twelve heads share the existing people budget with the original rigs.
 
+### Community cast
+
+The roster in `data/walk/community.json` assigns each fictional character a height,
+idle pose and location. A destination adds a walking route or a run. The two visiting
+teachers use Western animation designs. The rest follow the Japanese school anime brief.
+The pack step reads the compressed rigs directly from `assets/people/community/`.
+To rebuild those files, extract the named originals from `Tripo-SPCC-Community-32.zip`
+to `data/raw/community/` and run the following with Blender Python.
+
+```sh
+PYTHON=python3 node tools/characters/studio.mjs data/raw/community data/build/community-work data/build/community-rigs --community
+bun tools/pack/community.ts data/build/community-rigs assets/people/community
+bun tools/pack/index.ts data/build/scene public/scene
+```
+
 ## Download budget
 
 The pack step fails if the scene is over the budget in the implementation plan:
@@ -153,6 +168,7 @@ The pack step fails if the scene is over the budget in the implementation plan:
 | School, tram, trees, walk grid                          | 3 MB  |
 | Packed interior assets (2 MB per building)              | 8 MB  |
 | People (playable rigs, gate figures and classroom cast) | 4 MB  |
+| Community rigs fetched on demand                        | 10 MB |
 | Everything loaded before you can walk                   | 15 MB |
 | Everything                                              | 45 MB |
 

@@ -1,7 +1,7 @@
 // Prepare the named Studio H3.5 exports for the school rigs. Usage in tools/README.md.
 
 import { spawnSync } from "node:child_process";
-import { mkdir } from "node:fs/promises";
+import { mkdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { NodeIO } from "@gltf-transform/core";
 import { EXTMeshoptCompression, KHRMeshQuantization } from "@gltf-transform/extensions";
@@ -26,7 +26,17 @@ const faces = {
   girlband: [0.785, 0.815, -0.001, 1.21],
 };
 const faculty = { teacherjade: 1.65, teachernavy: 1.76, teacherwine: 1.63, teachertan: 1.78 };
-const [input, work, output] = process.argv.slice(2);
+const [input, work, output, mode, ...ids] = process.argv.slice(2);
+if (mode && mode !== "--community") throw new Error("Expected --community");
+const roster = mode
+  ? JSON.parse(await readFile(new URL("../../data/walk/community.json", import.meta.url), "utf8"))
+  : [];
+const members = new Map(roster.map((member) => [member.id, member]));
+const names = mode
+  ? ids.length
+    ? ids
+    : [...members.keys()]
+  : [...Object.keys(faculty), ...Object.keys(faces)];
 if (!output) throw new Error("Expected export directory, working directory and output directory");
 await mkdir(work, { recursive: true });
 await mkdir(output, { recursive: true });
@@ -59,7 +69,9 @@ function fitHead(mesh, [cut, pivot, depth, scale]) {
   }
 }
 
-for (const name of [...Object.keys(faculty), ...Object.keys(faces)]) {
+for (const name of names) {
+  const member = members.get(name);
+  if (mode && !member) throw new Error(`Unknown community member ${name}`);
   const doc = await io.read(join(input, `${name}.glb`));
   const root = doc.getRoot();
   for (const e of root.listExtensionsUsed())
@@ -68,7 +80,7 @@ for (const name of [...Object.keys(faculty), ...Object.keys(faces)]) {
   const mesh = root.listMeshes()[0];
   if (root.listMeshes().length !== 1 || mesh.listPrimitives().length !== 1)
     throw new Error(`Unexpected Studio mesh ${name}`);
-  transformMesh(mesh, new Matrix4().makeRotationY(-Math.PI / 2).elements);
+  transformMesh(mesh, new Matrix4().makeRotationY(((member?.turn ?? -1) * Math.PI) / 2).elements);
   if (name in faces) {
     fitHead(mesh, faces[name]);
     await doc.transform(prune());
@@ -76,6 +88,10 @@ for (const name of [...Object.keys(faculty), ...Object.keys(faces)]) {
   } else {
     const model = join(work, `${name}.glb`);
     await io.write(model, doc);
+    const role = member?.role ?? "teacher";
+    const clips = ["idle-a"];
+    if (member?.to) clips.push(role === "mother" ? "walk-female" : "walk-formal");
+    if (member?.run) clips.push("run-female");
     const result = spawnSync(
       process.env.PYTHON ?? "python3",
       [
@@ -84,12 +100,13 @@ for (const name of [...Object.keys(faculty), ...Object.keys(faces)]) {
         "--",
         model,
         join(output, `spcc_${name}.glb`),
-        String(faculty[name]),
+        String(member?.height ?? faculty[name]),
         "none",
         "vendor/mesh2motion/human",
-        "--role=teacher",
-        "--clips=idle-a",
+        `--role=${role}`,
+        `--clips=${clips.join(",")}`,
         "--texture=1024",
+        ...(member ? ["--community"] : []),
       ],
       { stdio: "inherit" },
     );

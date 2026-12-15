@@ -16,10 +16,10 @@ export function furnish(plan, kit) {
     box(x, y, h, 0.24, 0.17, 0.031, palette[i % 7], 0.16);
     box(x, y, h, 0.238, 0.173, 0.019, ivory, 0.16);
   }
-  function seat(x, y, w, d) {
+  function seat(x, y, w, d, direction = 1) {
     box(x, y, 0.45, w, d, 0.075, oak);
-    box(x, y - d * 0.44, 0.78, w, 0.062, 0.25, honey);
-    for (const k of [-1, 1]) box(x + k * (w / 2 - 0.06), y - d * 0.44, 0.63, 0.052, 0.05, 0.56, trim);
+    box(x, y - direction * d * 0.44, 0.78, w, 0.062, 0.25, honey);
+    for (const k of [-1, 1]) box(x + k * (w / 2 - 0.06), y - direction * d * 0.44, 0.63, 0.052, 0.05, 0.56, trim);
     legs(x, y, w, d, 0.44, iron);
   }
   for (const f of plan.furniture) {
@@ -132,7 +132,10 @@ export function furnish(plan, kit) {
           box(x, y, 0.47, w, d, 0.11, honey);
           legs(x, y, w, d, 0.46, trim);
           box(x + Math.sign(x) * 0.27, y, 0.79, 0.09, d, 0.56, oak);
-        } else seat(x, y, w, d);
+        } else {
+          const reverse = plan.rooms.some(r => r.use === 'dining' && y > r.center && x * r.side > 0);
+          seat(x, y, w, d, reverse ? -1 : 1);
+        }
         break;
       case 'stage':
         box(x, y, 0.21, w, d, 0.42, oak);
@@ -181,6 +184,26 @@ export function furnish(plan, kit) {
           1.02,
           0.82,
         );
+        break;
+      case 'serving':
+        box(x, y, .48, w-.06, d-.07, .96, green);
+        box(x, y, .98, w, d, .075, ivory);
+        for (const offset of [-.5,0,.5]) {
+          box(x+offset, y, 1.05, .42, .55, .075, 0x949da1);
+          box(x+offset, y, 1.095, .37, .49, .024, offset===0 ? 0x89a153 : offset<0 ? 0xca693b : 0xffe6b2);
+        }
+        break;
+      case 'meal':
+        legs(x, y, w, d, .74, iron);
+        box(x, y, .76, w, d, .075, honey);
+        for (const offset of [-1.5,-.5,.5,1.5]) {
+          const xx=x+offset;
+          box(xx,y,.81,.62,.43,.02,green);
+          round(xx-.06,y,.87,.124,.095,ivory,.075);
+          round(xx-.06,y,.92,.11,.015,0xe5b678);
+          round(xx+.18,y+.09,.9,.054,.16,0x97c4bb);
+          for(const dy of [-.14,-.115]) box(xx+.04,y+dy,.835,.26,.012,.012,oak);
+        }
         break;
       case 'counter':
         box(x, y, 0.48, w - 0.09, d - 0.1, 0.94, oak);

@@ -33,3 +33,7 @@ after replacing either mesh.
 These models were made with Tripo. Tripo's terms (section 5.2.1) give the person who made a model all rights to it
 when it was made on a paid plan, and keep them with Tripo when it was made on the free plan. Check which plan made
 each model before the repository is made public. Mesh2Motion's skeleton and its animation clips are CC0.
+
+The 32 independent Tripo Studio community rigs in `community/` are already
+compressed for the game. The original illustrated principal stays at the gate.
+See `tools/README.md` for the rig and packing commands.

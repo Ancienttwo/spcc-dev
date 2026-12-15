@@ -16,6 +16,8 @@ export type Furniture = Block & {
     | "bed"
     | "desk"
     | "shelf"
+    | "meal"
+    | "serving"
     | "table"
     | "bench"
     | "piano"
@@ -32,6 +34,7 @@ type Use =
   | "music"
   | "lab"
   | "art"
+  | "dining"
   | "common"
   | "hall"
   | "computers"
@@ -162,6 +165,13 @@ function plan(wing: Wing, floor: Floor, rooms: Space[]) {
         for (const col of [-2.25, 0, 2.25]) add("easel", col, 2.6, 1.15, 0.85);
         add("table", 0, -1.8, 4.2, 1.65);
         break;
+      case "dining":
+        for (const side of [-1, 1]) {
+          add("bench", 0.61, side * 2.85, 4, 0.55);
+          add("meal", 0.61, side * 2.1, 4, 0.8);
+        }
+        add("serving", -2.84, 3.66, 1.68, 0.77);
+        break;
       case "common":
         for (const row of [-2.85, 2.85]) add("bench", 0, row, 4.5, 0.75);
         add("table", 0.23, 0, 2.5, 1.65);
@@ -237,7 +247,7 @@ export const plans = floors("main", {
   0: [
     ["common", "小食部", "Tuck shop"],
     ["clinic", "醫療室", "Sick bay"],
-    ["common", "飯堂", "Dining room"],
+    ["dining", "飯堂", "Dining room"],
     ["office", "校工室", "Caretakers"],
   ],
   1: [

@@ -215,6 +215,7 @@ export function WalkPage() {
   const { lang, en } = useLanguage();
   const {
     stage,
+    checkpoint,
     spots,
     start,
     teleport,
@@ -222,9 +223,13 @@ export function WalkPage() {
     place,
     takePassage,
     turnAround,
+    nextSession,
+    goToSession,
     dialog,
     sound,
     toggle,
+    weather,
+    changeWeather,
   } = useWalk(canvas);
   const home = <a href={en ? "/?lang=en" : "/"}>{en ? "Back to home" : "返回首頁"}</a>;
   return (
@@ -254,6 +259,16 @@ export function WalkPage() {
                 </button>
               ))}
             </div>
+            {checkpoint && checkpoint.elapsed > 0 && (
+              <button
+                type="button"
+                className="resume-day"
+                onClick={() => start(checkpoint.kind, true, checkpoint.elapsed)}
+              >
+                {en ? "Continue · " : "繼續遊戲 · "}
+                {en ? checkpoint.session.en : checkpoint.session.zh}
+              </button>
+            )}
             {home}
           </div>
         )}
@@ -287,12 +302,30 @@ export function WalkPage() {
                 className="hud-button"
                 trigger={<Icon name="menu" />}
               >
+                <fieldset className="weather">
+                  <legend>{en ? "Outdoor weather" : "戶外天氣"}</legend>
+                  {(["sun", "rain", "mist"] as const).map((w, i) => (
+                    <button
+                      key={w}
+                      type="button"
+                      aria-pressed={weather === w}
+                      onClick={() => changeWeather(w)}
+                    >
+                      {(en ? ["Clear", "Rain", "Mist"] : ["天晴", "下雨", "薄霧"])[i]}
+                    </button>
+                  ))}
+                </fieldset>
+                <button className="spot" type="button" aria-pressed={sound} onClick={toggle}>
+                  {en ? "Sound" : "遊戲音效"}　{sound ? (en ? "On" : "開") : en ? "Off" : "關"}
+                </button>
                 <p>{en ? WALK_COPY.helpEn : WALK_COPY.help}</p>
                 {home}
               </Panel>
             </div>
             <Classroom
               period={place?.period ?? null}
+              nextSession={nextSession}
+              goToSession={goToSession}
               en={en}
               dialog={dialog}
               action={takePassage}

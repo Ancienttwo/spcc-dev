@@ -38,6 +38,26 @@ export class SchoolBell {
       }
     }
   }
+  ambient(aboard: boolean, weather: string) {
+    const ctx = this.audio,
+      output = this.output;
+    if (!ctx || !output?.gain.value) return;
+    if (!aboard && weather === "rain") return;
+    const notes = aboard ? [82, 104, 83, 96] : [2280, 2760, 2140];
+    for (const [i, hz] of notes.entries()) {
+      const start = ctx.currentTime + i * (aboard ? 0.5 : 0.16);
+      const tone = ctx.createOscillator(),
+        volume = ctx.createGain();
+      tone.frequency.setValueAtTime(hz, start);
+      tone.frequency.exponentialRampToValueAtTime(hz * (aboard ? 0.62 : 1.33), start + 0.09);
+      volume.gain.setValueAtTime(0.0001, start);
+      volume.gain.exponentialRampToValueAtTime(aboard ? 0.035 : 0.009, start + 0.014);
+      volume.gain.exponentialRampToValueAtTime(0.0001, start + (aboard ? 0.25 : 0.115));
+      tone.connect(volume).connect(output);
+      tone.start(start);
+      tone.stop(start + 0.26);
+    }
+  }
   close() {
     void this.audio?.close();
   }

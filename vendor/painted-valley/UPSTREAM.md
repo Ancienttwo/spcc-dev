@@ -36,4 +36,12 @@ It shares the geometry batching and bilingual signs in `scene/scenery.js` with t
 
 `scene/schoolLife.js` animates pupils and teachers using the timetable and aisle routes
 in `src/walk/schoolDay.ts`. `scene/cast.js` assigns four independently rigged Studio teachers and twelve Studio heads. Uniforms share the player rigs and textures with a separate index buffer that
-excludes the original head. The two parents remain at the gate.
+excludes the original head. Gate arrivals and departures follow the same school clock.
+The morning sun path extends the afternoon sky in `scene/sky.js`. The outdoor
+rain and mist in `scene/weather.js` share the field fog and exterior depth buffer.
+The dining room adds serving and dining furniture to `scene/schoolFurniture.js`.
+
+Local addition `scene/community.js` loads nearby staff, families and pedestrians
+from the shared roster across interior and exterior views. It limits requests
+to two at a time and shows up to four actors in narrow portrait views or six
+otherwise, keeping seven or ten rigs respectively in the cache.

@@ -64,7 +64,35 @@ def load_mesh(path, height):
     return mesh
 
 
-def targets(src, mesh, h):
+def fit_coach(mesh, h):
+    # The source has a low waist and a large head. Move the knees, waist,
+    # shoulder and chin before fitting the skeleton so feet stay planted.
+    for v in mesh.data.vertices:
+        x, y, z = v.co / h
+        width = np.interp(z, [0, .36, .75, .81, 1], [.73, .75, .79, .68, .68])
+        v.co = h * Vector((x * width, y * width, np.interp(z,
+            [0, .08, .20, .36, .46, .74, .80, 1],
+            [0, .066, .263, .46, .54, .79, .862, 1])))
+
+
+def fit_computer_teacher(mesh, h):
+    # The source palms face forward. Distribute pronation along each forearm
+    # and preserve the cuff opening instead of twisting just the wrist.
+    for v in mesh.data.vertices:
+        x, y, z = v.co / h
+        t = np.clip((abs(x) - .295) / .104, 0, 1)
+        if not t:
+            continue
+        angle = math.copysign(t * 1.34, x)
+        c, s = math.cos(angle), math.sin(angle)
+        depth, up = y - .012, z - .728
+        scale = 1 - .19*t
+        v.co.y = h * (.012 + scale * (c*depth - s*up))
+        v.co.z = h * (.728 + scale * (s*depth + c*up))
+        v.co.x = h * (x - math.copysign(.24 * max(0, abs(x)-.39), x))
+
+
+def targets(src, mesh, h, community):
     """Joint positions (armature space, metres) for this body."""
     v = np.array([p.co for p in mesh.data.vertices])
     tip = Vector(v[v[:, 0].argmax()])
@@ -82,10 +110,22 @@ def targets(src, mesh, h):
     for k, sg in (("l", 1), ("r", -1)):
         sh = Vector((0.10 * h * sg, 0.02 * h, 0.78 * h))
         tp = Vector((abs(tip.x) * sg, tip.y, tip.z))
+        if community and tip.z > .60*h:
+            # A horizontal sleeve turns about its centre, below the upper seam.
+            upper = v[(sg*v[:, 0] > .137*h) & (sg*v[:, 0] < .165*h) & (v[:, 2] > .54*h)]
+            sh = Vector((sg*.096*h, np.median(upper[:, 1]), np.median(upper[:, 2])+.008*h))
         T[f"upperarm_{k}"], T[f"lowerarm_{k}"], T[f"hand_{k}"], T[f"@tip_{k}"] = sh, sh.lerp(tp, 0.44), sh.lerp(tp, 0.82), tp
         T[f"thigh_{k}"] = Vector((0.055 * h * sg, 0, 0.55 * h))
-        T[f"calf_{k}"] = Vector((0.06 * h * sg, knee_y, 0.29 * h))
-        ank = Vector((0.065 * h * sg, ankle_y, 0.075 * h))
+        # Tripo exports vary from touching shoes to a wide A-stance. Centre
+        # each ankle on its trouser cuff before solving the planted pose.
+        knee_x, ankle_x = .06*h*sg, .065*h*sg
+        if community:
+            cuff = ankle[ankle[:,0]*sg>0,0]
+            leg = shin[shin[:,0]*sg>0,0]
+            ankle_x = .5*(cuff.min()+cuff.max())
+            knee_x = .5*(leg.min()+leg.max())
+        T[f"calf_{k}"] = Vector((knee_x, knee_y, 0.29 * h))
+        ank = Vector((ankle_x, ankle_y, 0.075 * h))
         T[f"foot_{k}"] = ank
         sa, sb, sl = (src.data.bones[f"{n}_{k}"].head_local for n in ("foot", "ball", "ball_leaf"))
         sf = (toe_y - ank.y) / (sl.y - sa.y)
@@ -174,6 +214,46 @@ def skirt_vertices(mesh, p, h, hem):
     return np.isin(ids, list(skirt))
 
 
+def separate_cuffs(mesh, h):
+    """Split the thin bridges Studio creates when trouser legs touch in the source pose."""
+    bm = bmesh.new()
+    bm.from_mesh(mesh.data)
+    limit = .407*h
+    nearby = [v for v in bm.verts if v.co.z < limit+.035*h and abs(v.co.x)<.06*h]
+    bmesh.ops.remove_doubles(bm, verts=nearby, dist=1e-6)
+    faces = [f for f in bm.faces if min(v.co.z for v in f.verts)<limit
+             and min(v.co.x for v in f.verts)<=0<=max(v.co.x for v in f.verts)]
+    if not faces:
+        bm.free()
+        return
+    edges = set(e for f in faces for e in f.edges)
+    verts = set(v for e in edges for v in e.verts)
+    bmesh.ops.bisect_plane(bm, geom=[*verts,*edges,*faces], dist=1e-6,
+                           plane_co=(0,0,0), plane_no=(1,0,0))
+    seam = [e for e in bm.edges if all(abs(v.co.x)<1e-6 and v.co.z < limit for v in e.verts)]
+    bmesh.ops.split_edges(bm, edges=seam)
+    uv = bm.loops.layers.uv.active
+    for side in (-1,1):
+        rim = [e for e in bm.edges if e.is_boundary and
+               all(abs(v.co.x)<1e-6 and v.co.z<limit for v in e.verts) and
+               e.link_faces[0].calc_center_median().x*side>0]
+        if not rim: continue
+        # Only cap closed loops; the crotch stays connected above the split.
+        for v in {v for e in rim for v in e.verts}:
+            if all(side*f.calc_center_median().x>=-1e-6 for f in v.link_faces):
+                v.co.x=side*.001*h
+        caps = bmesh.ops.holes_fill(bm,edges=rim,sides=0)['faces']
+        for f in caps:
+            f.smooth=True
+            sample=next(l[uv].uv.copy() for e in f.edges for link in e.link_faces if link!=f for l in link.loops)
+            for l in f.loops: l[uv].uv=sample
+        if caps: bmesh.ops.triangulate(bm,faces=caps)
+    bm.normal_update()
+    bm.to_mesh(mesh.data)
+    bm.free()
+    mesh.data.update()
+
+
 def prepare_knees(mesh, h, hem):
     # UV seams split rings of faces. Reconnect the knee region before correcting
     # winding and adding a bend segment on the long low-poly trouser faces.
@@ -243,7 +323,7 @@ def skirt_pose(pose, rest):
         pose[name] = hip @ Matrix.Translation(pivot) @ turn
 
 
-def skin(mesh, rig, T, h, hem, faculty):
+def skin(mesh, rig, T, h, hem, faculty, community):
     p = np.array([v.co for v in mesh.data.vertices])
     seg = {n: (np.array(T[n]), np.array(T[AIM[n]])) for n in DEFORM}
     seg["head"] = (np.array(T["head"]), np.array((0, 0, h)))
@@ -273,10 +353,21 @@ def skin(mesh, rig, T, h, hem, faculty):
         W[leg] = 0
         W[leg, DEFORM.index("thigh_" + side)] = thigh
         W[leg, DEFORM.index("calf_" + side)] = 1 - thigh
+        if community and T["@tip_"+side].z > .60*h:
+            # Blend across the deltoid instead of pinning the top of the
+            # sleeve to the clavicle when a T-pose arm comes down.
+            arm = (x*sign > .052) & (x*sign < .19) & (z > .60) & (z < .839)
+            t = np.clip((x[arm]*sign - .055) / .096, 0, 1)
+            t = t*t*(3-2*t)
+            W[arm] = 0
+            W[arm, DEFORM.index("spine_03")] = 1-t
+            W[arm, DEFORM.index("upperarm_"+side)] = t
     names = DEFORM
     # Protect the face and glasses of the Studio teachers during head turns.
-    if faculty:
+    if faculty or community:
         face = z > .831
+        if community:
+            face &= np.abs(x) < .10
         W[face] = 0
         W[face, DEFORM.index("head")] = 1
     if hem is not None:
@@ -331,6 +422,30 @@ class Stance(NamedTuple):
 
 
 STANCES = {
+    "coach": Stance(.224, .076, -.023, -6, 1,
+                    ((.26, .08, -1), (-.08, -.31, -1), (-.12, -.2, -1)),
+                    ((-.32, -.10, -1), (.87, -.88, -.44), (.72, -.33, -.48))),
+    "lecturer": Stance(.19, -.063, .019, 6, -2,
+                       ((.23, .05, -1), (-.08, -.27, -1), (-.11, -.19, -1)),
+                       ((-.23, .01, -1), (.18, -.43, -1), (.17, -.29, -1))),
+    "sports": Stance(.22, .089, -.021, -8, 2,
+                     ((.23, .12, -1), (-.03, -.27, -1), (-.08, -.15, -1)),
+                     ((-.25, .02, -1), (.07, -.39, -1), (.11, -.28, -1))),
+    "guide": Stance(.167, -.067, .025, 7, -2,
+                    ((.25, .01, -1), (-.12, -.35, -1), (-.13, -.21, -1)),
+                    ((-.28, -.06, -1), (.39, -.55, -1), (.39, -.35, -.9))),
+    "relaxed": Stance(.236, .042, -.018, -4, 1,
+                       ((.29, .01, -1), (.08, -.22, -1), (.015, -.1, -1)),
+                       ((-.32, -.015, -1), (-.015, -.28, -1), (.09, -.16, -1))),
+    "welcome": Stance(.168, -.045, .008, 4, -2,
+                       ((.25, -.05, -1), (.04, -.20, -1), (-.035, -.15, -1)),
+                       ((-.24, -.13, -1), (.67, -.85, -.81), (.5, -.59, -.33))),
+    "broad": Stance(.246, .04, -.013, -3, 1,
+                     ((.46, -.15, -1), (.21, -.47, -1), (.05, -.17, -1)),
+                     ((-.46, -.15, -1), (-.15, -.38, -1), (-.03, -.17, -1))),
+    "briefing": Stance(.202, .056, -.016, -6, 2,
+                        ((.18, .09, -1), (.07, -.24, -1), (.02, -.09, -1)),
+                        ((-.20, -.13, -1), (.43, -.92, .31), (.13, -.64, .38))),
     "teacher": Stance(.165, .03, .006, 0, 0,
                       ((.19, -.05, -1), (-.52, -.85, -.22), (-.38, -.72, .03)),
                       ((-.24, -.12, -1), (.16, -.88, -.16), (.1, -.6, .24))),
@@ -585,13 +700,27 @@ def main():
         acts[name] = a2[0]
         a2[0].use_fake_user = True
     mesh = load_mesh(src_glb, h)
-    T = targets(src, mesh, h)
+    community = "--community" in argv
+    model = os.path.basename(src_glb) if community else None
+    if model == "coach.glb":
+        fit_coach(mesh, h)
+    elif model == "itteacher.glb":
+        fit_computer_teacher(mesh, h)
+    if community and max(mesh.data.vertices, key=lambda v: v.co.x).co.z > .67*h:
+        # Restore a sloping shoulder line on broad, horizontal T-pose sleeves.
+        for v in mesh.data.vertices:
+            x, y, z = v.co / h
+            t = min(1, max(0, (abs(x) - .036) / .104))
+            v.co.z -= .026*h*t*t*(3-2*t)*np.interp(z, [.45, .60, .823, .856], [0, 1, 1, 0])
+    T = targets(src, mesh, h, community)
     ref = pose_reference(src, T)
     for pb in src.pose.bones:  # back to rest; clips set their own pose
         pb.matrix_basis = Matrix()
     rig = build(src, ref, T)
+    if community and model not in ("labtech.glb", "florist.glb"):
+        separate_cuffs(mesh, h)
     prepare_knees(mesh, h, hem)
-    skin(mesh, rig, T, h, hem, role == "teacher")
+    skin(mesh, rig, T, h, hem, role == "teacher", community)
     sl = src.data.bones["thigh_l"].head_local.z - src.data.bones["foot_l"].head_local.z
     k = (T["thigh_l"].z - T["foot_l"].z) / sl
     strides = {}

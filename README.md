@@ -8,6 +8,8 @@ its 2008 rebuild, together with the Peak Tram and Hong Kong Park, in the browser
 
 **Please read [DISCLAIMER.md](DISCLAIMER.md).** This project is not affiliated with the school.
 
+校內教職員、家長、纜車站職員及公園遊人均屬虛構。大部分角色沿用日式校園動畫風格，音樂室和電腦室各有一位歐美動畫風格的外籍老師。
+
 ## 開發 / Development
 
 需要 [Bun](https://bun.sh) 1.4 或以上。
@@ -40,15 +42,20 @@ corridor. Take the left flight up or the right flight down, cross the landing an
 The map lists the imagined rooms. Two covered walks link Main 3/F to East 5/F and Main 2/F to
 East 4/F. Walk west from Main 2/F to the sports hall. The sports equipment is scenery.
 
-從正門進入主樓 3 樓，左邊第一間是中三課室。小息時可按 F 提早上課，課堂中再按 F 答題。
-點左上角的倒數計時可開關鈴聲。每節課答對可得一顆星，離開網頁後重設。
+從正門進入主樓 3 樓，左邊第一間是中三課室。點按倒數下的地點打開校園手帳，可以走到房間、直接前往門口，或跳到下一時段。
+數學、科學和美術課可按 F 答題。小息去圖書館、午膳去飯堂、放學前去音樂室，與同學對話。回憶保存在本機瀏覽器中。
 
-Enter the main block from the front gate and turn left into Form 3. The indoor clock
-cycles through a 24-second recess and a 60-second class. Press F or tap in a classroom
-to start early or try a geometry question. Each lesson awards one star per session.
-The clock pauses outdoors and during dialogs. Tap the timer to mute the bell.
+The same fictional timetable runs indoors and outdoors. Open the school diary below
+the bell to see today's rooms, visit a doorway or skip a period. Walk into the room
+and press F or tap to answer a question or talk to a classmate. Each correct lesson
+awards one star per play session. Conversations are saved once per school day in
+local browser storage. Continue from the character picker to return to the last
+campus period at its doorway. The exact position, seconds and quiz stars reset.
+Dialogs pause the clock. The walk menu controls weather and sound. The bell,
+bird calls and tram sounds are synthesized. Cantonese playback is optional and
+uses a local Cantonese voice when available on the device.
 Classmates share the uniform rigs and have twelve different looks. Four teachers use
-independent models. The teachers, school life and timetable are fictional.
+independent models. All activities and dialogue are fictional.
 
 從後門沿纜車徑上行至麥當勞道站，或下行經天橋前往堅尼地道站。岔路向東沿堅尼地道通往香港公園。
 走到站台按 F 或點「乘車」選目的地。途中按 F 切換車外、車廂及車頭視角。地圖也可直接選站。

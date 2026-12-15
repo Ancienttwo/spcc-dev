@@ -336,7 +336,7 @@ function release(group) {
   for (const resource of resources) resource.dispose();
 }
 
-export function interiorView(renderer,people) {
+export function interiorView(renderer,people,nearbyPeople) {
   const scene = new T.Scene();
   scene.background = new T.Color(0xcbe5ef);
   scene.fog = new T.FogExp2(0xfff2de, 0.022);
@@ -483,6 +483,7 @@ export function interiorView(renderer,people) {
     const ahead = 0.72 + (1 - look) * 0.28;
     camera.lookAt(x + sin * ahead, feet + 1.28 - pitch * 1.16, -y - cos * ahead);
     updateLife(level,x,y,elapsed,portrait,camera);
+    nearbyPeople(scene,camera,dt,level,x,y,contact);
     renderer.setRenderTarget(null);
     renderer.render(scene, camera);
   }

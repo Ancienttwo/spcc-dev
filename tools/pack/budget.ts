@@ -27,6 +27,12 @@ export const GROUPS: readonly Group[] = [
     match: /^interior\/[a-z0-9_]+\.glb$/,
     firstWalk: false,
   },
+  {
+    name: "on-demand community",
+    limit: 10 * MB,
+    match: /^community\/[a-z]+\.glb$/,
+    firstWalk: false,
+  },
   // Player rigs, gate figures, independent teachers and modular classmate heads
   { name: "people", limit: 4 * MB, match: /^people\/[a-z0-9_]+\.glb$/, firstWalk: false },
 ];

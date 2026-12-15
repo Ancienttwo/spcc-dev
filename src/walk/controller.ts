@@ -7,6 +7,7 @@ import {
   type Floor,
   HALF_HALL,
   insideHeight,
+  layoutAt,
   nextLevel,
   type Passage,
   type Place,
@@ -86,8 +87,10 @@ export class Walk {
     kind: StudentKind,
     private readonly onLocation?: (location: Location) => void,
     ring?: (teaching: boolean) => void,
+    elapsed = 0,
   ) {
     this.day = new SchoolDay(ring);
+    this.day.elapsed = elapsed;
     this.student = scene.makeStudent(kind);
     this.pos = { X: 0, Y: 0 };
     this.facing = 0;
@@ -101,10 +104,11 @@ export class Walk {
   private report() {
     const room = this.floor !== null ? roomAt(this.floor, this.pos) : null;
     const tram = this.floor === null ? this.tram.report(this.pos) : null;
+    const gate = Math.hypot(this.pos.X - 18, this.pos.Y + 10) < 28;
     const period =
-      this.floor === null || !room
-        ? null
-        : this.day.report(wingAt(this.pos.X), this.floor, room.id);
+      this.floor !== null || (gate && !tram)
+        ? this.day.report(wingAt(this.pos.X), this.floor, room?.id ?? "front_gate")
+        : null;
     const passage = passageAt(this.floor, this.pos);
     if (
       this.location?.room === room &&
@@ -125,6 +129,29 @@ export class Walk {
       period,
     };
     this.onLocation?.(this.location);
+  }
+
+  goToSession() {
+    const session = this.location?.period?.session;
+    if (!session) return;
+    if (session.floor === null) {
+      this.teleport("front_gate");
+      return;
+    }
+    const room = layoutAt("main", session.floor).rooms.find((r) => r.id === session.room);
+    if (!room) throw new Error(session.room);
+    this.floor = session.floor;
+    this.pos = { X: 0, Y: room.center };
+    this.orbit.heading = this.facing = (room.side * Math.PI) / 2;
+    this.orbit.pitch = 0.08;
+    this.orbit.arrival = this.amount = this.run = 0;
+    this.velocity = { X: 0, Y: 0 };
+    this.report();
+  }
+
+  nextSession() {
+    this.day.next();
+    this.report();
   }
 
   turnAround() {
@@ -180,13 +207,13 @@ export class Walk {
 
   /** one frame: read the player (or the move given), walk, pose, place the camera, draw */
   update(dt: number, ask?: MoveInput) {
-    if (this.floor !== null) this.day.advance(dt);
+    this.day.advance(dt);
     const turn = this.input?.takeTurn(dt);
     this.tram.advance(dt);
     this.scene.setTram(this.tram.frame);
     if (this.tram.riding) {
       this.report();
-      this.scene.tick(dt);
+      this.scene.tick(dt, this.day.elapsed);
       return;
     }
     if (turn) {
@@ -288,7 +315,7 @@ export class Walk {
       [target.X, target.h, toThreeZ(target.Y)],
       onPath ? (aspect < 0.75 ? 74 : 62) : FOV,
     );
-    this.scene.tick(dt);
+    this.scene.tick(dt, this.day.elapsed);
   }
 
   /** listens to the player on `el` and runs a frame loop until stop() */

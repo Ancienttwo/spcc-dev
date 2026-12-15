@@ -52,11 +52,11 @@ export async function packGlb(src: string, simplifyFar?: Simplify): Promise<Uint
 /** Keep the playable rigs at full geometry resolution. Classroom meshes share a 4 MB budget. */
 export async function packPerson(
   src: string,
-  role: "head" | "teacher" | "base" = "base",
+  role: "head" | "teacher" | "community" | "base" = "base",
 ): Promise<Uint8Array> {
   const io = await openGlb();
   const doc = await io.read(src);
-  const size = role === "head" ? 640 : role === "teacher" ? 896 : 1024;
+  const size = { head: 640, teacher: 896, community: 768, base: 1024 }[role];
   await doc.transform(
     textureCompress({ encoder: sharp, targetFormat: "webp", resize: [size, size], quality: 78 }),
     dedup(),
@@ -66,8 +66,8 @@ export async function packPerson(
     await doc.transform(
       simplify({
         simplifier: MeshoptSimplifier,
-        ratio: role === "head" ? 0.34 : 0.45,
-        error: role === "head" ? 0.009 : 0.003,
+        ratio: role === "teacher" ? 0.45 : 0.34,
+        error: role === "teacher" ? 0.003 : 0.009,
       }),
     );
   }
