@@ -13,7 +13,16 @@ import {
 } from "../src/walk/interior";
 import { RUN_SPEED, slide, WALK_SPEED } from "../src/walk/move";
 import type { SceneApi, SceneStudent } from "../src/walk/sceneApi";
-import { BREAK, CLASS, classroomGroup, SchoolDay, studentAt } from "../src/walk/schoolDay";
+import {
+  BREAK,
+  CLASS,
+  classroomGroup,
+  gathering,
+  phaseAt,
+  SchoolDay,
+  studentAt,
+  timetable,
+} from "../src/walk/schoolDay";
 import { connections, stops, Tram, tripSeconds } from "../src/walk/tram";
 
 /** a 40 m x 40 m grid at 0.5 m, open everywhere, with one spot near the south edge facing north */
@@ -389,4 +398,61 @@ describe("Campus life", () => {
       }
     }
   });
+});
+
+it("keeps the day in sync across the gate, specialist rooms and the next morning", () => {
+  const { scene } = recordingScene();
+  const grid = openGrid();
+  grid.header.spots.push({
+    id: "front_gate",
+    zh: "正門",
+    en: "Gate",
+    at: [18, -10],
+    face: [18, -5],
+  });
+  const visits: Location[] = [];
+  const walk = new Walk(scene, grid, "girl", (place) => visits.push(place));
+  walk.teleport("front_gate");
+  walk.update(BREAK);
+  for (const session of timetable.slice(1)) {
+    expect(visits.at(-1)?.period?.session).toBe(session);
+    walk.goToSession();
+    if (session.floor !== null) {
+      for (let i = 0; i < 21; i++) walk.update(0.1, WALK);
+      expect(visits.at(-1)?.room?.id).toBe(session.room);
+      expect(Boolean(visits.at(-1)?.period?.classroom)).toBe(session.teaching);
+    }
+    expect(visits.at(-1)?.period?.here).toBe(true);
+    walk.nextSession();
+  }
+  expect(visits.at(-1)?.period).toMatchObject({ lesson: 4, day: 1, session: { id: "arrival" } });
+});
+it("keeps activity groups clear of furniture and seats pupils only on benches", () => {
+  let start = 0;
+  for (const session of timetable) {
+    if (session.floor !== null) {
+      const plan = layoutAt("main", session.floor);
+      for (let t = 0; t < session.duration; t += 0.25) {
+        for (const p of gathering(start + t)) {
+          const pos = { X: p.x, Y: p.y };
+          if (roomAt(session.floor, pos).id !== session.room)
+            throw Error(`${session.id} wrong room`);
+          if (p.sit) {
+            if (
+              !plan.furniture.some(
+                (f) =>
+                  f.kind === "bench" &&
+                  Math.abs(f.x - p.x) <= f.w / 2 &&
+                  Math.abs(f.y - p.y) <= f.d / 2,
+              )
+            )
+              throw Error(`${session.id} no bench`);
+          } else if (!indoorOpen(session.floor, p.x, p.y))
+            throw Error(`${session.id} blocked at ${p.x} ${p.y}`);
+        }
+      }
+    }
+    start += session.duration;
+  }
+  expect(phaseAt(start).day).toBe(1);
 });

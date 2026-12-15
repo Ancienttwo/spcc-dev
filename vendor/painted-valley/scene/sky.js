@@ -1,4 +1,4 @@
-// The sky and the light that goes with it, from one number: the hour, from noon to sunset. The dome is a painted
+// The sky and the light that goes with it, from one number: the hour, from morning to sunset. The dome is a painted
 // gradient, deep blue overhead and pale at the horizon, with the clouds laid over it from their cube map and the
 // far mountains over those; the same colours light the grass, the far land, the clouds and the mountains.
 // Colours are in linear light and meant to be seen as written: the frame's tone curve leaves everything below
@@ -117,9 +117,9 @@ export const SUNSET = 20.4;
  */
 function sunAt(hour, out) {
   const [dx, dz] = HERO;
-  const t = THREE.MathUtils.clamp((hour - 12) / 8.5, 0, 1);
+  const t = THREE.MathUtils.clamp(Math.abs(hour - 12) / (hour < 12 ? 6 : 8.5), 0, 1);
   const e = 64 - 62 * t ** 1.25;
-  const left = THREE.MathUtils.degToRad(88 - 64 * t);
+  const left = THREE.MathUtils.degToRad(88 + (hour < 12 ? 64 : -64) * t);
   const el = THREE.MathUtils.degToRad(e);
   const hx = Math.cos(left) * dx + Math.sin(left) * dz;
   const hz = Math.cos(left) * dz - Math.sin(left) * dx;
@@ -254,7 +254,7 @@ export function createSky(renderer, field, { parts = null, ...options } = {}) {
     sunDir,
     elevation: 0,
     /**
-     * hour: 12 to sunset. `soft` for a small step, as time passing makes: the clouds then take the new light a
+     * hour: morning to sunset. `soft` for a small step, as time passing makes: the clouds then take the new light a
      * strip at a time as they billow, and nothing is drawn again at once.
      */
     setHour(hour, soft = false) {

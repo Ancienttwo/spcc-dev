@@ -1,5 +1,6 @@
 import { type RefObject, useState } from "react";
 import { Icon } from "./Campus";
+import { DayBook } from "./DayBook";
 import type { Period } from "./walk/schoolDay";
 
 function exercise(lesson: number, en: boolean) {
@@ -15,19 +16,21 @@ function exercise(lesson: number, en: boolean) {
     },
     {
       prompt: en
-        ? `A rectangle measures ${6 * n} by 8 metres. How many metres of fencing surround it?`
-        : `長方形花圃長 ${6 * n} 米、闊 8 米，圍欄一圈有多少米？`,
-      answers: [12 * n + 16, 6 * n + 8, 48 * n],
-      correct: 12 * n + 16,
-      why: `2 × (${6 * n} + 8) = ${12 * n + 16}`,
+        ? "At sea level, at what temperature in °C does pure water boil?"
+        : "在海平面，純水的沸點是多少攝氏度？",
+      answers: [80, 90, 100],
+      correct: 100,
+      why: en ? "Water boils at 100 °C at standard pressure." : "標準大氣壓下，水的沸點是 100 °C。",
     },
     {
       prompt: en
-        ? `A triangle has angles of ${35 + n}° and 65°. What is the third angle in degrees?`
-        : `三角形其中兩個內角為 ${35 + n}° 和 65°，另一個內角是多少度？`,
-      answers: [90, 100 + n, 80 - n],
-      correct: 80 - n,
-      why: `180° − ${35 + n}° − 65° = ${80 - n}°`,
+        ? "How many primary colours are in the traditional red, yellow and blue palette?"
+        : "傳統繪畫中的紅、黃、藍合稱幾原色？",
+      answers: [3, 4, 6],
+      correct: 3,
+      why: en
+        ? "Red, yellow and blue are the three traditional primaries."
+        : "紅、黃、藍是傳統繪畫的三原色。",
     },
   ];
   return tasks[(lesson - 1) % tasks.length];
@@ -39,6 +42,8 @@ export function Classroom({
   action,
   dialog,
   sound,
+  nextSession,
+  goToSession,
   toggle,
 }: {
   period: Period | null;
@@ -46,16 +51,28 @@ export function Classroom({
   action: () => void;
   dialog: RefObject<HTMLDialogElement | null>;
   sound: boolean;
+  goToSession?: () => void;
+  nextSession?: () => void;
   toggle: () => void;
 }) {
   const [progress, setProgress] = useState({ lesson: 0, choice: 0, stars: 0 });
-  if (!period) return null;
+  const diary = (
+    <DayBook
+      period={period}
+      en={en}
+      nextSession={nextSession}
+      goToSession={goToSession}
+      dialog={dialog}
+      action={action}
+    />
+  );
+  if (!period) return diary;
   const { teaching, seconds, lesson, classroom } = period;
   const task = exercise(lesson, en);
   if (!task) return null;
   const choice = progress.lesson === lesson ? progress.choice : 0,
     solved = choice === task.correct;
-  const label = teaching ? (en ? `Lesson ${lesson}` : `第 ${lesson} 節`) : en ? "Recess" : "小息";
+  const label = en ? period.session.en : period.session.zh;
   return (
     <>
       <button
@@ -84,6 +101,7 @@ export function Classroom({
         </time>
         {progress.stars > 0 && <b>★ {progress.stars}</b>}
       </button>
+      {diary}
       {classroom && (
         <>
           <button type="button" className="door-action lesson-action" onClick={action}>
@@ -109,7 +127,7 @@ export function Classroom({
             >
               <form method="dialog">
                 <header>
-                  <h2>{en ? "Geometry" : "幾何練習"}</h2>
+                  <h2>{label}</h2>
                   <button type="submit" aria-label={en ? "Close" : "關閉"}>
                     <Icon name="close" />
                   </button>

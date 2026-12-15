@@ -16,6 +16,7 @@ import { createRiver } from './water.js';
 import { addFootprint, heightAt, paint, setZones, START, zoneAt } from './world.js';
 import { castAssets } from './cast.js';
 import { community } from './community.js';
+import { phaseAt } from '../../../src/walk/schoolDay.ts';
 import { gateTraffic } from './schoolLife.js';
 import { interiorView } from './interior.js';
 import { clearPaths } from '../../../src/walk/pathClearance.ts';
@@ -29,7 +30,7 @@ const params = new URLSearchParams(location.search);
 const touchScreen = matchMedia('(pointer: coarse)').matches;
 const quality = params.get('quality') ?? (touchScreen ? 'low' : 'medium');
 const look = params.get('look') ?? 'zimo'; // pv: Painted Valley as it comes; zimo: tuned to 紫墨35
-const hour0 = params.has('hour') ? Number(params.get('hour')) : 16.35;
+const hour0 = params.has('hour') ? Number(params.get('hour')) : phaseAt(0).session.hour;
 const timings = {};
 let lap = performance.now();
 const mark = (name) => {
@@ -836,15 +837,31 @@ function drawInside(level, x, y, heading, pitch, student, dt, elapsed) {
   for (const mixer of mixers) mixer.update(dt);
   indoors.draw(level, x, y, heading, pitch, student.model, dt, elapsed);
 }
-function tick(dt) {
+let campusHour = hour0;
+function tick(dt, elapsed = 0) {
   indoors.leave();
   for (const mixer of mixers) mixer.update(dt);
   place();
   parkTime.value += dt;
   animatePark(dt,camera);
-  updateGate(dt,camera);
+  const { session } = phaseAt(elapsed);
+  // Rebuilding the city-wide shadow texture for each short period stalls mobile frames.
+  if (!params.has('hour') && Math.abs(session.hour - campusHour) >= 2) {
+    campusHour = session.hour;
+    sky.setHour(campusHour, true);
+    cast(sky.sunDir);
+    sunShadow(sky.sunDir);
+  }
+  updateGate(elapsed,camera);
+  const pickup = session.id === 'arrival' || session.id === 'home';
+  for (const [slot, name] of ['principal', 'father', 'mother'].entries()) {
+    if (!made[name]) continue;
+    const present = name === 'principal' ? session.id === 'arrival' : pickup;
+    made[name].root.visible = present;
+    field.ground.uniforms.uGuests.value[slot].w = present ? 1.4 : 0;
+  }
   const walker=field.uniforms.uWalker.value;
-  nearbyPeople(scene,camera,dt,undefined,walker.x,140-walker.y);
+  nearbyPeople(scene,camera,dt,undefined,walker.x,140-walker.y,undefined,pickup);
   field.update(dt, camera);
   frame.update(dt, camera);
   sky.update(dt, camera);

@@ -222,6 +222,8 @@ export function WalkPage() {
     place,
     takePassage,
     turnAround,
+    nextSession,
+    goToSession,
     dialog,
     sound,
     toggle,
@@ -293,6 +295,8 @@ export function WalkPage() {
             </div>
             <Classroom
               period={place?.period ?? null}
+              nextSession={nextSession}
+              goToSession={goToSession}
               en={en}
               dialog={dialog}
               action={takePassage}

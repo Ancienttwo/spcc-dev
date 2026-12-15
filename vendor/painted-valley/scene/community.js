@@ -98,7 +98,7 @@ export function community(loader, base, field, outdoorMaterial) {
       })
       .finally(() => loading.delete(key));
   }
-  return (scene, camera, dt, floor, x, y, contact) => {
+  return (scene, camera, dt, floor, x, y, contact, pickup = true) => {
     clock += dt;
     const indoor = floor !== undefined;
     const small = camera.aspect < 0.85;
@@ -106,7 +106,7 @@ export function community(loader, base, field, outdoorMaterial) {
     if (!indoor && !field.uniforms.uWalker.value.w) return;
     const near = [];
     for (const [i, person] of roster.entries()) {
-      if (person.floor !== floor) continue;
+      if (person.floor !== floor || (person.pickup && !pickup)) continue;
       if (indoor && wingAt(x) !== wingAt(person.at[0])) continue;
       const time = clock + i * 1.37;
       const pose = routeAt(person, time);

@@ -34,7 +34,7 @@ export type SceneApi = {
     elapsed: number,
   ): void;
   setTram(frame: Tram["frame"]): void;
-  tick(dt: number): void;
+  tick(dt: number, elapsed: number): void;
 };
 
 declare global {

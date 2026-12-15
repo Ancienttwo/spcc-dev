@@ -7,7 +7,7 @@ import { Classroom } from "../src/Classroom";
 import { EntryPage } from "../src/EntryPage";
 import { WalkPage } from "../src/WalkPage";
 import { loadWalk, WalkGrid } from "../src/walk/grid";
-import { SchoolDay } from "../src/walk/schoolDay";
+import { DAY, SchoolDay } from "../src/walk/schoolDay";
 import { landingSpot } from "../src/walk/useWalk";
 
 vi.mock("../vendor/painted-valley/scene/main_spcc.js", () => ({}));
@@ -164,4 +164,39 @@ it("allows a retry and awards a single star for each lesson", async () => {
   await render();
   expect(host.querySelectorAll(".answers button:disabled")).toHaveLength(0);
   expect(host.querySelector(".school-time b")?.textContent).toContain("1");
+});
+
+it("keeps a single memory per encounter per day and remembers the choice after reopening", async () => {
+  const day = new SchoolDay();
+  day.startLesson();
+  day.next();
+  const dialog = createRef<HTMLDialogElement>();
+  const render = () =>
+    act(() =>
+      root.render(
+        <Classroom
+          period={day.report("main", 3, "main-3-1")}
+          en={false}
+          action={() => dialog.current?.showModal()}
+          dialog={dialog}
+          sound={false}
+          toggle={() => {}}
+        />,
+      ),
+    );
+  const click = async (selector: string) =>
+    act(() => host.querySelector<HTMLButtonElement>(selector)?.click());
+  await render();
+  await click(".door-action");
+  expect(dialog.current?.open).toBe(true);
+  await click(".encounter .spot");
+  expect(host.querySelector(".encounter h3")?.textContent).toContain("♥ 1");
+  await act(() => root.render(null));
+  await render();
+  expect(host.querySelector(".encounter .spot")).toBeNull();
+  expect(host.querySelector(".encounter p")?.textContent).toContain("那棵樹");
+  day.advance(DAY);
+  await render();
+  expect(host.querySelectorAll(".encounter .spot")).toHaveLength(2);
+  localStorage.removeItem("spcc.memories.v1");
 });

@@ -141,6 +141,8 @@ export function useWalk(canvas: React.RefObject<HTMLCanvasElement | null>) {
         bell.ring(true);
       }
     },
+    goToSession: () => walk.current?.goToSession(),
+    nextSession: () => walk.current?.nextSession(),
     turnAround: () => walk.current?.turnAround(),
   };
 }
