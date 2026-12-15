@@ -1,3 +1,4 @@
+import { type Venue, venueAt } from "./activities";
 import {
   DESK_SEAT_OFFSET,
   type Floor,
@@ -128,6 +129,7 @@ export type Period = {
   teaching: boolean;
   seconds: number;
   classroom?: Room;
+  venue?: Venue;
   session: Session;
   day: number;
   here: boolean;
@@ -136,6 +138,7 @@ export type Period = {
 export class SchoolDay {
   elapsed = 0;
   private previous?: Period;
+  private roomId?: string;
 
   constructor(private readonly ring?: (teaching: boolean) => void) {}
 
@@ -172,6 +175,7 @@ export class SchoolDay {
     const old = this.previous;
     if (
       old &&
+      this.roomId === id &&
       old.lesson === lesson &&
       old.seconds === seconds &&
       old.session === session &&
@@ -179,7 +183,9 @@ export class SchoolDay {
       old.classroom === classroom
     )
       return old;
-    this.previous = { lesson, teaching, seconds, classroom, session, day, here };
+    this.roomId = id;
+    const venue = floor === null ? undefined : venueAt(wing, floor, id);
+    this.previous = { lesson, teaching, seconds, classroom, session, day, here, venue };
     return this.previous;
   }
 }

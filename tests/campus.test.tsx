@@ -71,6 +71,7 @@ it("starts at the gate, moves to a selected spot and releases the walk on exit",
   const hide = vi.fn();
   window.__tsf = {
     ready: true,
+    practice: () => ({ draw() {}, close() {} }),
     crowd: new Crowd(),
     drawInside: () => {},
     setWeather: vi.fn(),

@@ -1,6 +1,7 @@
 import { type RefObject, useState } from "react";
 import { Icon } from "./Campus";
 import { DayBook } from "./DayBook";
+import type { Club } from "./walk/activities";
 import type { Period } from "./walk/schoolDay";
 
 function exercise(lesson: number, en: boolean) {
@@ -44,6 +45,7 @@ export function Classroom({
   sound,
   nextSession,
   goToSession,
+  goToClub,
   toggle,
 }: {
   period: Period | null;
@@ -51,6 +53,7 @@ export function Classroom({
   action: () => void;
   dialog: RefObject<HTMLDialogElement | null>;
   sound: boolean;
+  goToClub?: (kind: Club) => void;
   goToSession?: () => void;
   nextSession?: () => void;
   toggle: () => void;
@@ -63,6 +66,7 @@ export function Classroom({
       en={en}
       nextSession={nextSession}
       goToSession={goToSession}
+      goToClub={goToClub}
       dialog={dialog}
       action={action}
     />

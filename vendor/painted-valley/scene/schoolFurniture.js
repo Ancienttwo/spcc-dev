@@ -1,5 +1,6 @@
 // All solid furniture uses the footprint from the same plan as the player's collision tests.
 import * as T from 'three';
+import { pianoX, pianoSlots, phrases } from '../../../src/walk/activities.ts';
 import { DESK_SEAT_OFFSET, HALF_HALL, HALF_WIDTH } from '../../../src/walk/interior.ts';
 
 export function furnish(plan, kit) {
@@ -36,9 +37,6 @@ export function furnish(plan, kit) {
         box(x, y, 0.775, w, 0.012, 0.008, ivory);
         box(x, y, 0.85, 0.014, d + 0.18, 0.15, iron);
         box(x, y, 0.93, 0.018, d + 0.18, 0.014, ivory);
-        round(x + 0.82, y - 0.23, 0.79, 0.085, 0.019, 0xa52c22);
-        box(x + 0.93, y - 0.23, 0.79, 0.14, 0.032, 0.017, honey);
-        solid(new T.SphereGeometry(0.023, 10, 8), ivory, x + 0.65, y - 0.21, 0.8);
         break;
       case 'lockers':
         for (let i = 0; i < 12; i++) {
@@ -150,13 +148,32 @@ export function furnish(plan, kit) {
         box(x, y + 0.12, 0.66, w, 0.63, 1.32, 0x302925);
         box(x, y - 0.31, 0.74, w, 0.42, 0.096, 0x211d1d);
         for (let i = 0; i < 42; i++) {
-          const px = x - w / 2 + 0.145 + i * 0.05;
+          const px = x + pianoX(i);
           box(px, y - 0.328, 0.807, 0.048, 0.31, 0.04, ivory);
           if (![2, 6].includes(i % 7)) box(px + 0.025, y - 0.25, 0.851, 0.03, 0.18, 0.05, 0x241c16);
         }
         for (const k of [-1, 1]) box(x + k * (w / 2 - 0.08), y - 0.32, 0.38, 0.12, 0.15, 0.75, trim);
         box(x, y - 0.215, 1.06, 0.67, 0.03, 0.39, ivory);
-        for (let i = 0; i < 11; i++) box(x, y - 0.235, 0.94 + i * 0.023, 0.54, 0.008, 0.004, iron);
+        picture(painted(660, 360, (ctx, width, height) => {
+          ctx.fillStyle = '#fff8db';
+          ctx.fillRect(0, 0, width, height);
+          ctx.fillStyle = '#382f28';
+          ctx.textAlign = 'center';
+          ctx.font = 'italic 28px Georgia';
+          ctx.fillText('Andante', width / 2, 42);
+          for (const top of [84, 226]) {
+            for (let i = 0; i < 5; i++) ctx.fillRect(32, top + 16 * i, width - 64, 2);
+            for (const dx of [32, 330, 626]) ctx.fillRect(dx, top, 3, 66);
+            phrases[0].forEach((note, i) => {
+              const xx = 72 + 74 * i, yy = top + (top === 84 ? 80 - pianoSlots[note] * 8 : 48 - (i % 4) * 8);
+              if (yy > top + 72) ctx.fillRect(xx - 17, yy, 34, 2);
+              ctx.beginPath();
+              ctx.ellipse(xx, yy, 11, 7, -.34, 0, Math.PI * 2);
+              ctx.fill();
+              ctx.fillRect(xx + 8, yy - 46, 2.5, 46);
+            });
+          }
+        }), x, y - .236, 1.06, .65, .36);
         break;
       case 'easel':
         for (const dx of [-0.37, 0.37]) box(x + dx, y, 0.91, 0.055, 0.075, 1.82, oak);

@@ -1,4 +1,5 @@
 // The walk: a student on the walk grid, a follow camera, and a frame loop that drives the scene.
+import { type Club, clubs } from "./activities";
 import { clampPitch, followView, type Orbit } from "./camera.ts";
 import type { WalkGrid } from "./grid.ts";
 import { WalkInput } from "./input.ts";
@@ -139,11 +140,26 @@ export class Walk {
       this.teleport("front_gate");
       return;
     }
-    const room = layoutAt("main", session.floor).rooms.find((r) => r.id === session.room);
-    if (!room) throw new Error(session.room);
-    this.floor = session.floor;
-    this.pos = { X: 0, Y: room.center };
-    this.orbit.heading = this.facing = (room.side * Math.PI) / 2;
+    this.visit(session.floor, session.room);
+  }
+
+  goToClub(kind: Club) {
+    const { floor, room } = clubs[kind];
+    this.visit(floor, room, true);
+  }
+
+  private visit(floor: number, id: string, inside = false) {
+    const sport = id === clubs.basketball.room;
+    const room = layoutAt("main", floor).rooms.find((r) => r.id === id);
+    if (!sport && !room) throw new Error(id);
+    this.floor = floor;
+    if (room) {
+      this.pos = { X: inside ? room.side * 3.12 : 0, Y: room.center };
+      this.orbit.heading = this.facing = (room.side * Math.PI) / 2;
+    } else {
+      this.pos = { X: -27, Y: 14.5 };
+      this.orbit.heading = this.facing = -Math.PI / 2;
+    }
     this.orbit.pitch = 0.08;
     this.orbit.arrival = this.amount = this.run = 0;
     this.velocity = { X: 0, Y: 0 };

@@ -1,4 +1,5 @@
 import * as T from 'three';
+import { hoop } from '../../../src/walk/activities.ts';
 import { COURT, courtBlocks } from '../../../src/walk/interior.ts';
 
 function courtPaint(c, w, h) {
@@ -159,8 +160,8 @@ export function sportsHall(kit) {
       box(back - s * 0.045, y + k * 0.3, 3.31, 0.019, 0.046, 0.49, 0xc33c22);
       box(back - s * 0.045, y, 3.31 + 0.22 * k, 0.019, 0.64, 0.048, 0xc33c22);
     }
-    const rim = back - s * 0.39;
-    solid(new T.TorusGeometry(0.237, 0.023, 8, 32).rotateX(Math.PI / 2), 0xeb4b1e, rim, y, 3.05);
+    const rim = x + s * hoop.offset;
+    solid(new T.TorusGeometry(hoop.radius, 0.023, 8, 32).rotateX(Math.PI / 2), 0xeb4b1e, rim, y, hoop.height);
     box(back - s * 0.11, y, 3.05, 0.22, 0.15, 0.043, 0xdb461c);
     for (let j = 0; j < 14; j++) {
       const a = (j * Math.PI) / 7;

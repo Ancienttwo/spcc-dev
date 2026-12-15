@@ -225,6 +225,7 @@ export function WalkPage() {
     turnAround,
     nextSession,
     goToSession,
+    goToClub,
     dialog,
     sound,
     toggle,
@@ -329,6 +330,7 @@ export function WalkPage() {
               period={place?.period ?? null}
               nextSession={nextSession}
               goToSession={goToSession}
+              goToClub={goToClub}
               en={en}
               dialog={dialog}
               action={takePassage}

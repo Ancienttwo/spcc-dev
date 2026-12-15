@@ -1,3 +1,4 @@
+import type { PracticeFrame, Venue } from "./activities";
 // What the Painted Valley scene (vendor/painted-valley/scene/main_spcc.js) offers the walk page on window.__tsf.
 // Three's frame: x = site X, y = scene height (mPD - 62), z = 140 - site Y.
 
@@ -21,6 +22,7 @@ export type SceneStudent = {
 };
 
 export type SceneApi = {
+  practice(venue: Venue): { draw(state: PracticeFrame, dt: number): void; close(): void };
   crowd: Crowd;
   ready: boolean;
   heightAt(x: number, z: number): number;
