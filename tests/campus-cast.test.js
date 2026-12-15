@@ -58,3 +58,71 @@ it("shows both teachers and animates their arms even without parent assets", asy
   update(4, 0, 4, 33, false, camera);
   expect(pose()).not.toEqual(before);
 });
+
+it("keeps community members on the correct floors, paths and stair surfaces", async () => {
+  const { routeAt } = await import("../vendor/painted-valley/scene/community.js");
+  const { indoorOpen } = await import("../src/walk/interior.ts");
+  const { streetHeight } = await import("../src/walk/streets.ts");
+  const { WalkGrid } = await import("../src/walk/grid.ts");
+  const { gunzipSync } = await import("node:zlib");
+  const grid = new WalkGrid(
+    JSON.parse(readFileSync("data/walk/grid.json", "utf8")),
+    gunzipSync(readFileSync("data/walk/grid.bits.gz")),
+  );
+  const members = JSON.parse(readFileSync("data/walk/community.json", "utf8"));
+  for (const person of members) {
+    const seconds = person.to
+      ? (2 * Math.hypot(person.to[0] - person.at[0], person.to[1] - person.at[1])) /
+        (person.run ? 2.75 : 1.18)
+      : 0;
+    let previous;
+    for (let i = 0; i <= Math.ceil(seconds * 10); i++) {
+      const { x, y } = routeAt(person, Math.min(i / 10, seconds));
+      const open =
+        person.floor === undefined ? grid.walkable(x, y) : indoorOpen(person.floor, x, y);
+      if (!open) throw new Error(`${person.id} blocked at ${x}, ${y}`);
+      if (!person.to) continue;
+      const h = streetHeight(x, y);
+      if (h === undefined || Math.abs(h - previous) > 0.15)
+        throw new Error(`${person.id} left path at ${x}, ${y}`);
+      previous = h;
+    }
+  }
+});
+
+it("does not fetch the whole neighbourhood on arrival or when a request is pending", async () => {
+  const { community } = await import("../vendor/painted-valley/scene/community.js");
+  const loader = { loadAsync: vi.fn(() => new Promise(() => {})) };
+  const walker = { w: 0 };
+  const field = {
+    uniforms: { uWalker: { value: walker } },
+    ground: { uniforms: { uGuests: { value: [{}] } } },
+  };
+  const update = community(loader, "/scene/", field, vi.fn());
+  const camera = new PerspectiveCamera();
+  camera.position.set(18, 23, 155);
+  const frame = () => update(new Group(), camera, 0.02, undefined, 18, -12);
+  frame();
+  expect(loader.loadAsync).not.toHaveBeenCalled();
+  walker.w = 1;
+  frame();
+  frame();
+  expect(loader.loadAsync).toHaveBeenCalledTimes(2);
+  expect(loader.loadAsync.mock.calls.map(([path]) => path)).not.toContain(
+    "/scene/community/botanist.glb",
+  );
+});
+
+it("ships the animation and stride used by each neighbourhood actor", () => {
+  for (const person of JSON.parse(readFileSync("data/walk/community.json", "utf8"))) {
+    const bytes = readFileSync(`assets/people/community/${person.id}.glb`);
+    const gltf = JSON.parse(bytes.toString("utf8", 20, 20 + bytes.readUInt32LE(12)));
+    const clip = person.run ? "run" : person.to ? "walk" : "idle";
+    expect(
+      gltf.animations.map((a) => a.name),
+      person.id,
+    ).toContain(clip);
+    if (person.to)
+      expect(gltf.scenes[gltf.scene].extras[`${clip}_stride`], person.id).toBeGreaterThan(0);
+  }
+});

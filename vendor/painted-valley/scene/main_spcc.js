@@ -15,6 +15,7 @@ import { culmFragment, growBamboo, growColumn, growLotus, growTiered, growWillow
 import { createRiver } from './water.js';
 import { addFootprint, heightAt, paint, setZones, START, zoneAt } from './world.js';
 import { castAssets } from './cast.js';
+import { community } from './community.js';
 import { gateTraffic } from './schoolLife.js';
 import { interiorView } from './interior.js';
 import { clearPaths } from '../../../src/walk/pathClearance.ts';
@@ -357,11 +358,11 @@ function finishFor(name, index) {
 }
 const materials = new Map();
 // spcc-dev: skinned = true paints a rigged person (figureVertex adds the bones to the same vertex step)
-function celFor(src, building, skinned = false) {
+function celFor(src, building, skinned = false, cache = true) {
   const name = src.name || 'x';
   // The city, tram and school reuse paint names for different surfaces.
   const key = [name, building, src.color?.getHex(), src.map?.uuid, skinned].join('|');
-  if (materials.has(key)) return materials.get(key);
+  if (cache && materials.has(key)) return materials.get(key);
   const c = src.color ? src.color.clone() : new THREE.Color(0.5, 0.5, 0.5);
   const m = new THREE.ShaderMaterial({
     glslVersion: THREE.GLSL3,
@@ -382,7 +383,7 @@ function celFor(src, building, skinned = false) {
     side: THREE.DoubleSide,
     defines: params.get('sundebug') === '1' ? { SUN_DEBUG: 1 } : {},
   });
-  materials.set(key, m);
+  if (cache) materials.set(key, m);
   return m;
 }
 
@@ -829,7 +830,8 @@ function place() {
   camera.updateProjectionMatrix();
 }
 const people = {};
-const indoors = interiorView(renderer,people);
+const nearbyPeople = community(loader,base,field,(name,map)=>celFor({name:'m_person_'+name,map,color:new THREE.Color(1,1,1)},0,true,false));
+const indoors = interiorView(renderer,people,nearbyPeople);
 function drawInside(level, x, y, heading, pitch, student, dt, elapsed) {
   for (const mixer of mixers) mixer.update(dt);
   indoors.draw(level, x, y, heading, pitch, student.model, dt, elapsed);
@@ -841,6 +843,8 @@ function tick(dt) {
   parkTime.value += dt;
   animatePark(dt,camera);
   updateGate(dt,camera);
+  const walker=field.uniforms.uWalker.value;
+  nearbyPeople(scene,camera,dt,undefined,walker.x,140-walker.y);
   field.update(dt, camera);
   frame.update(dt, camera);
   sky.update(dt, camera);
@@ -984,8 +988,8 @@ function makeDrawnStudent(kind) {
 // spcc-dev people: the Tripo people, rigged by tools/characters/rig_m2m.py on the Mesh2Motion skeleton (CC0) with
 // its idle, walk and run clips; each glb's scene extras give the metres one walk and one run cycle cover. They face +z in their own frame and are painted with the
 // buildings' two-tone shader plus skinning. They stay off the sun layer: they cast simple ground shadows instead.
-const PEOPLE = ['boy', 'girl', 'principal', 'father', 'mother', ...castAssets];
-Object.assign(INK, { m_person_boy: 0.358, m_person_girl: 0.384, m_person_principal: 0.41, m_person_father: 0.436, m_person_mother: 0.462 });
+const PEOPLE = ['boy', 'girl', 'father', 'mother', ...castAssets];
+Object.assign(INK, { m_person_boy: 0.358, m_person_girl: 0.384, m_person_headmistress: 0.41, m_person_father: 0.436, m_person_mother: 0.462 });
 const served = new Set(((await (await fetch(base + 'manifest.json')).json()).files ?? []).map((f) => f.path));
 await Promise.all(
   PEOPLE.filter((n) => served.has(`people/spcc_${n}.glb`)).map(async (n) => {
@@ -1028,7 +1032,7 @@ function standPerson(name, X, Y, heading, t) {
   root.position.set(X, heightAt(X, z), z);
   root.rotation.y = Math.PI - heading;
   if (act.idle) act.idle.time = t;
-  const slot = ['principal', 'father', 'mother'].indexOf(name);
+  const slot = name==='father'?1:2;
   field.ground.uniforms.uGuests.value[slot].set(X, z, 0.75, 1.4);
 }
 const TURN = Math.PI * 2;
@@ -1066,9 +1070,7 @@ function makeStudent(kind) {
     strides: { walk: root.userData.walk_stride, run: root.userData.run_stride },
   };
 }
-// The principal welcomes whoever comes in at the MacDonnell Road front gate; two parents wait beside her.
-// Nobody walks into anybody: there is no collision with people yet.
-if (people.principal) standPerson('principal', 18, -10.2, Math.PI, 0.5);
+// The gate parents are always available. The principal loads with the neighbourhood.
 if (people.father) standPerson('father', 16.3, -12.6, Math.atan2(1.7, 2.4), 1.2);
 if (people.mother) standPerson('mother', 19.8, -12.8, Math.atan2(-1.8, 2.6), 2.1);
 tick(1 / 30);

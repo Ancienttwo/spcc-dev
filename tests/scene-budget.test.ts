@@ -72,3 +72,13 @@ describe("Given the packed scene files", () => {
     expect(r.problems).toEqual(["people: 4.20 MB, over 4.00 MB"]);
   });
 });
+
+it("charges nearby community rigs to their own download group and the total", () => {
+  const report = checkBudget([...served, { path: "community/librarian.glb", bytes: 215000 }]);
+  expect(report.firstWalk).toEqual(checkBudget(served).firstWalk);
+  expect(report.total).toBe(checkBudget(served).total + 215000);
+  expect(report.problems).toEqual([]);
+  expect(checkBudget([{ path: "community/librarian.glb", bytes: 11 * MB }]).problems).toContain(
+    "on-demand community: 11.00 MB, over 10.00 MB",
+  );
+});

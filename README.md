@@ -8,6 +8,8 @@ its 2008 rebuild, together with the Peak Tram and Hong Kong Park, in the browser
 
 **Please read [DISCLAIMER.md](DISCLAIMER.md).** This project is not affiliated with the school.
 
+校內教職員、家長、纜車站職員及公園遊人均屬虛構。大部分角色沿用日式校園動畫風格，音樂室和電腦室各有一位歐美動畫風格的外籍老師。
+
 ## 開發 / Development
 
 需要 [Bun](https://bun.sh) 1.4 或以上。
