@@ -300,16 +300,21 @@ it("loads the courtyard pair on approach and keeps both on the walk grid", async
     people,
     scene,
     { heightAt: () => 0, uniforms: { uWalker: { value: { x: -10, y: 136 } } } },
-    () => new Mesh().material,
+    (_, map) => Object.assign(new Mesh().material, { map }),
     crowd,
   );
   expect(scene.children).toHaveLength(2);
+  const player = people.boy.scene.getObjectByProperty("isSkinnedMesh", true);
+  const texture = player.material.map;
+  player.material = { isShaderMaterial: true, uniforms: { tBase: { value: texture } } };
   camera.position.set(-10, 15, 136);
   for (let t = 0; t < 32; t += 0.25) {
     crowd.begin(null);
     update(t, camera);
     const pair = scene.children.slice(2);
     expect(pair).toHaveLength(2);
+    if (t === 0)
+      expect(pair[0].getObjectByProperty("isSkinnedMesh", true).material.map).toBe(texture);
     for (const root of pair) {
       expect(root.visible).toBe(true);
       expect(grid.walkable(root.position.x, 140 - root.position.z)).toBe(true);

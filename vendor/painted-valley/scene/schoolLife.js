@@ -30,6 +30,11 @@ function turn(bone, radians, root) {
   bone.quaternion.premultiply(parentTurn.clone().invert().multiply(axisTurn).multiply(parentTurn));
 }
 
+// Selecting a player replaces the original GLTF material with the outdoor shader.
+function uniformMap(material) {
+  return material.isShaderMaterial ? material.uniforms.tBase.value : material.map;
+}
+
 function actor(people, scene, contact, kind, seed) {
   const teacher = kind === 'teacher';
   const source = people[teacher ? faculty[seed] : kind];
@@ -42,7 +47,7 @@ function actor(people, scene, contact, kind, seed) {
   rig.traverse((o) => {
     if (o.isBone) bones[o.name] = o;
     if (!o.isMesh) return;
-    const map = o.material.uniforms?.tBase?.value ?? o.material.map;
+    const map = uniformMap(o.material);
     o.material = new T.MeshLambertMaterial({ map, side: T.DoubleSide });
     o.frustumCulled = false;
   });
@@ -314,7 +319,7 @@ export function gateTraffic(people, scene, field, material, crowd) {
     if (!clip || !(root.userData.walk_stride > 0)) return;
     root.traverse((o) => {
       if (o.isSkinnedMesh) {
-        o.material = material(name, o.material.map);
+        o.material = material(name, uniformMap(o.material));
         o.frustumCulled = false;
       }
     });
