@@ -258,3 +258,66 @@ it("builds both raised inscriptions and the textured crest on the game portico",
   expect(site.getObjectByName("school-crest").material.map.isTexture).toBe(true);
   await window.happyDOM.close();
 });
+
+it("keeps the same pupils on the stair flight across the bell and yields to the player", async () => {
+  const { insideHeight, indoorOpen } = await import("../src/walk/interior");
+  const { pupilAt, pupilRoutes } = await import("../src/walk/pupilRoutes");
+  const crowd = new Crowd(),
+    scene = new Group();
+  const people = await loadCast(["boy", "girl", profiles.boy[3], profiles.girl[3]]);
+  const draw = schoolLife(scene, people, new Mesh(), crowd, () => true);
+  for (const t of [107.9, 108, 108.1, 111, 112, 115]) {
+    const pose = pupilAt(pupilRoutes[0], t);
+    crowd.begin(pose.floor);
+    draw(pose.floor, pose.x, pose.y, t, true);
+    expect(scene.children.filter((o) => o.visible)).toHaveLength(2);
+    const { x, y, z } = scene.children[0].position;
+    expect(Math.hypot(x - pose.x, -z - pose.y)).toBeGreaterThanOrEqual(0.62);
+    expect(indoorOpen(pose.floor, x, -z)).toBe(true);
+    expect(y).toBeCloseTo(insideHeight(pose.floor, { X: x, Y: -z }));
+  }
+});
+
+it("loads the courtyard pair on approach and keeps both on the walk grid", async () => {
+  const { WalkGrid } = await import("../src/walk/grid");
+  const { gunzipSync } = await import("node:zlib");
+  const grid = new WalkGrid(
+    JSON.parse(readFileSync("data/walk/grid.json", "utf8")),
+    gunzipSync(readFileSync("data/walk/grid.bits.gz")),
+  );
+  const scene = new Group(),
+    crowd = new Crowd(),
+    camera = new PerspectiveCamera();
+  const people = await loadCast([
+    "boy",
+    "girl",
+    profiles.boy[1],
+    profiles.girl[2],
+    profiles.boy[4],
+    profiles.girl[4],
+  ]);
+  const update = gateTraffic(
+    people,
+    scene,
+    { heightAt: () => 0, uniforms: { uWalker: { value: { x: -10, y: 136 } } } },
+    (_, map) => Object.assign(new Mesh().material, { map }),
+    crowd,
+  );
+  expect(scene.children).toHaveLength(2);
+  const player = people.boy.scene.getObjectByProperty("isSkinnedMesh", true);
+  const texture = player.material.map;
+  player.material = { isShaderMaterial: true, uniforms: { tBase: { value: texture } } };
+  camera.position.set(-10, 15, 136);
+  for (let t = 0; t < 32; t += 0.25) {
+    crowd.begin(null);
+    update(t, camera);
+    const pair = scene.children.slice(2);
+    expect(pair).toHaveLength(2);
+    if (t === 0)
+      expect(pair[0].getObjectByProperty("isSkinnedMesh", true).material.map).toBe(texture);
+    for (const root of pair) {
+      expect(root.visible).toBe(true);
+      expect(grid.walkable(root.position.x, 140 - root.position.z)).toBe(true);
+    }
+  }
+});

@@ -24,11 +24,13 @@ import {
   roomAt,
 } from "../src/walk/interior";
 import { RUN_SPEED, slide, WALK_SPEED } from "../src/walk/move";
+import { pupilAt, pupilRoutes } from "../src/walk/pupilRoutes";
 import type { SceneApi, SceneStudent } from "../src/walk/sceneApi";
 import {
   BREAK,
   CLASS,
   classroomGroup,
+  DAY,
   gathering,
   phaseAt,
   SchoolDay,
@@ -237,6 +239,7 @@ describe("The imagined main block", () => {
       expect(current().passage?.destination).toBe(direction === -1 ? "courtyard" : "front_gate");
       walk.takePassage();
       expect(current().floor).toBeNull();
+      expect(current().period?.session.id).toBeDefined();
       if (direction === -1) walk.takePassage();
     }
     expect(current()).toMatchObject({ floor: null, outside: "front_gate" });
@@ -578,4 +581,45 @@ it("sounds only running foot contacts and stops at a wall", () => {
     for (let i = 0; i < fps; i++) walk.update(1 / fps, STILL);
     expect(contacts).toHaveLength(count);
   }
+});
+
+it("keeps classmates on connected floors and out of each other's path all day", () => {
+  const previous = new Map<number, number>();
+  for (let frame = 0; frame < DAY * 10; frame++) {
+    const poses = pupilRoutes.map((route) => pupilAt(route, frame / 10));
+    for (const [i, p] of poses.entries()) {
+      if (!p) continue;
+      const h = insideHeight(p.floor, { X: p.x, Y: p.y });
+      if (!p.sit && !indoorOpen(p.floor, p.x, p.y))
+        throw Error(`Blocked pupil ${i} at ${frame / 10}`);
+      if (Math.abs(h - (previous.get(i) ?? h)) > 0.08)
+        throw Error(`Step discontinuity at ${frame / 10}`);
+      previous.set(i, h);
+      for (const other of poses.slice(i + 1)) {
+        if (other && p.floor === other.floor && Math.hypot(p.x - other.x, p.y - other.y) < 0.62)
+          throw Error(`Overlapping pupils at ${frame / 10}`);
+      }
+    }
+  }
+  for (const [t, room] of [
+    [48, "main-3-0"],
+    [140, "main-2-1"],
+    [242, "main-0-2"],
+    [335, "main-2-2"],
+    [409, "main-3-3"],
+  ] as const) {
+    for (const route of pupilRoutes.slice(0, 2)) {
+      const pose = pupilAt(route, t);
+      if (!pose) throw Error("Missing classmate");
+      expect(roomAt(pose.floor, { X: pose.x, Y: pose.y }).id).toBe(room);
+    }
+  }
+});
+
+it("passes another pupil without steering into the player on the opposite side", () => {
+  const crowd = new Crowd();
+  crowd.begin(3);
+  crowd.add(0, 8);
+  const lane = crowd.pass(0, 8, 0, 0.7, 8, (x, y) => indoorOpen(3, x, y));
+  expect(lane.x).toBeLessThan(-0.62);
 });

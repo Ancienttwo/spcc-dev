@@ -108,9 +108,14 @@ export class Walk {
     const room = this.floor !== null ? roomAt(this.floor, this.pos) : null;
     const tram = this.floor === null ? this.tram.report(this.pos) : null;
     const gate = Math.hypot(this.pos.X - 18, this.pos.Y + 10) < 28;
+    const courtyard = Math.hypot(this.pos.X + 10, this.pos.Y - 2) < 7;
     const period =
-      this.floor !== null || (gate && !tram)
-        ? this.day.report(wingAt(this.pos.X), this.floor, room?.id ?? "front_gate")
+      this.floor !== null || ((gate || courtyard) && !tram)
+        ? this.day.report(
+            wingAt(this.pos.X),
+            this.floor,
+            room?.id ?? (courtyard ? "courtyard" : "front_gate"),
+          )
         : null;
     const passage = passageAt(this.floor, this.pos);
     if (
