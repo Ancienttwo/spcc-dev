@@ -37,7 +37,7 @@ export class Crowd {
     return true;
   }
 
-  // Steer crossing pedestrians around the player, before placing and registering them.
+  // Pass the nearest pedestrian, keeping the chosen lane clear of the others.
   pass(
     x: number,
     y: number,
@@ -46,6 +46,19 @@ export class Crowd {
     py: number,
     open: (x: number, y: number) => boolean,
   ) {
+    const playerX = px,
+      playerY = py;
+    let nearest = (x - px) ** 2 + (y - py) ** 2;
+    for (let i = 0; i < this.count; i++) {
+      const b = this.bodies[i];
+      if (!b) continue;
+      const d = (x - b.X) ** 2 + (y - b.Y) ** 2;
+      if (d < nearest) {
+        nearest = d;
+        px = b.X;
+        py = b.Y;
+      }
+    }
     const dx = x - px,
       dy = y - py;
     if (dx * dx + dy * dy > 1.5 ** 2) return { x, y };
@@ -59,7 +72,16 @@ export class Crowd {
       const offset = (sign * 0.73 - across) * mix;
       const X = x + nx * offset,
         Y = y + ny * offset;
-      if (open(X, Y)) return { x: X, y: Y };
+      if (!open(X, Y) || (X - playerX) ** 2 + (Y - playerY) ** 2 < 0.62 ** 2) continue;
+      let clear = true;
+      for (let i = 0; i < this.count; i++) {
+        const b = this.bodies[i];
+        if (b && (X - b.X) ** 2 + (Y - b.Y) ** 2 < 0.62 ** 2) {
+          clear = false;
+          break;
+        }
+      }
+      if (clear) return { x: X, y: Y };
     }
     return { x, y };
   }

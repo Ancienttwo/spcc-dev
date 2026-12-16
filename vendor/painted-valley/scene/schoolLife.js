@@ -1,7 +1,21 @@
 import * as T from 'three';
+import { routeAt } from './community.js';
 import { dressStudent, faculty, classCast } from './cast.js';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
-import { DESK_SEAT_OFFSET, buildings, elevation, layoutAt, wingAt, indoorOpen } from '../../../src/walk/interior.ts';
+import { pupilAt, pupilRoutes } from '../../../src/walk/pupilRoutes.ts';
+import {
+  insideHeight,
+  nextLevel,
+  LANDING,
+  STAIR_START,
+  HALF_HALL,
+  DESK_SEAT_OFFSET,
+  buildings,
+  elevation,
+  layoutAt,
+  wingAt,
+  indoorOpen,
+} from '../../../src/walk/interior.ts';
 import { classroomGroup, studentAt, phaseAt, gathering, timetable, DAY } from '../../../src/walk/schoolDay.ts';
 
 const xAxis = new T.Vector3(1, 0, 0);
@@ -97,8 +111,7 @@ function actor(people, scene, contact, kind, seed) {
     idle.setEffectiveWeight(p.walking ? 0 : 1);
     if (walk) {
       walk.setEffectiveWeight(p.walking ? 1 : 0);
-      if (p.walking)
-        walk.time = ((p.travelled / (scale * rig.userData.walk_stride)) % 1) * walk.getClip().duration;
+      if (p.walking) walk.time = ((p.travelled / (scale * rig.userData.walk_stride)) % 1) * walk.getClip().duration;
     }
     mixer.update(0);
     if (teacher) {
@@ -121,9 +134,9 @@ function actor(people, scene, contact, kind, seed) {
         bend('skirt_b' + s, -1.05 * sit);
         const sign = s === 'l' ? 1 : -1;
         const writing = reading && s === 'r';
-        const reach = writing ? .10 + .016 * Math.sin(time * 3 + seed) : .08;
-        aim('upperarm_' + s, 'lowerarm_' + s, sign * .22, .74, reach, sit);
-        aim('lowerarm_' + s, 'hand_' + s, sign * (writing ? .045 : .135), .825, writing ? .385 : .33, sit);
+        const reach = writing ? 0.1 + 0.016 * Math.sin(time * 3 + seed) : 0.08;
+        aim('upperarm_' + s, 'lowerarm_' + s, sign * 0.22, 0.74, reach, sit);
+        aim('lowerarm_' + s, 'hand_' + s, sign * (writing ? 0.045 : 0.135), 0.825, writing ? 0.385 : 0.33, sit);
       }
       for (const { bone, pose } of wrists) {
         remember(bone);
@@ -147,27 +160,58 @@ export function schoolLife(scene, people, contact, crowd, inView) {
       ground = elevation(wing, level);
     placed.clear();
     for (const a of pool.values()) a.root.visible = false;
-    if (Math.abs(x - origin) > 11 || y > 22) return;
+    const feet = insideHeight(level, { X: x, Y: y });
     const phase = phaseAt(time);
-    function show(kind, p, index) {
+    function show(kind, p, index, key = kind + index) {
       const teacher = kind === 'teacher';
       if (!people[teacher ? faculty[index] : kind]) return;
-      const key = kind + index;
+
       if (placed.has(key)) return;
       placed.add(key);
-      if (p.walking) {
-        const lane = crowd.pass(p.x + origin, p.y, p.heading, x, y, (X,Y) => indoorOpen(level,X,Y));
+      const floor = p.floor ?? level;
+      const X = p.x + origin;
+      const nearby = Math.abs((p.floor === undefined ? ground : insideHeight(floor, { X, Y: p.y })) - feet) < 1.5;
+      if (p.walking && nearby) {
+        const lane = crowd.pass(
+          X,
+          p.y,
+          p.heading,
+          x,
+          y,
+          (ax, ay) =>
+            indoorOpen(floor, ax, ay) &&
+            nextLevel(floor, { X, Y: p.y }, { X: ax, Y: ay }) === floor &&
+            (p.y < STAIR_START || p.y >= LANDING || (ax - origin) * (X - origin) > 0),
+        );
         p = { ...p, x: lane.x - origin, y: lane.y };
       }
-      crowd.add(p.x + origin, p.y);
-      if (!inView(p.x + origin, p.y, ground)) return;
+      const h = p.floor === undefined ? ground : insideHeight(floor, { X: p.x + origin, Y: p.y });
+      if (nearby) crowd.add(p.x + origin, p.y);
+      if (!inView(p.x + origin, p.y, h)) return;
       let a = pool.get(key);
       if (!a) {
         a = actor(people, scene, contact, kind, index);
         pool.set(key, a);
       }
-      a.place(p, origin, ground, time, phase.teaching);
+      a.place(p, origin, h, time, phase.teaching);
     }
+    function travellers() {
+      for (const [i, route] of pupilRoutes.entries()) {
+        const pose = pupilAt(route, time);
+        if (!pose || Math.hypot(pose.x - x, pose.y - y) > (portrait ? 13 : 18)) continue;
+        const otherWing = wingAt(pose.x) !== wing;
+        const stairs = y > STAIR_START && Math.abs(x - origin) < HALF_HALL;
+        const otherFloor = level + (x < origin ? 1 : -1);
+        if (
+          otherWing
+            ? Math.abs(insideHeight(pose.floor, { X: pose.x, Y: pose.y }) - feet) > 1.5
+            : pose.floor !== level && !(stairs && pose.floor === otherFloor)
+        )
+          continue;
+        show(i % 2 ? 'girl' : 'boy', { ...pose, x: pose.x - origin }, i < 2 ? 3 : 5, 'journey' + i);
+      }
+    }
+    if (Math.abs(x - origin) > 11) return travellers();
     const plan = layoutAt(wing, level);
     const session = phase.session;
     if (wing === 'main' && session.floor === level) {
@@ -178,11 +222,13 @@ export function schoolLife(scene, people, contact, crowd, inView) {
         show(i % 2 ? 'boy' : 'girl', pose, 1 + Math.floor(i / 2));
       }
     }
+    travellers();
     if (session.id === 'home' || session.id === 'club' || session.id === 'lunch') return;
     let count = 0,
       occupiedSide = 0;
     for (const room of plan.rooms) {
-      if (room.use !== 'classroom' || (room.id === 'main-3-0' && session.id !== 'math' && session.id !== 'recess')) continue;
+      if (room.use !== 'classroom' || (room.id === 'main-3-0' && session.id !== 'math' && session.id !== 'recess'))
+        continue;
       count++;
       occupiedSide = room.side;
       let group = routes.get(room);
@@ -192,26 +238,24 @@ export function schoolLife(scene, people, contact, crowd, inView) {
       }
       const { desks, lanes } = group;
       const { student: look, teacher } = classCast(wing, level, room.side);
-      for (const [i, route] of lanes.entries()) {
-        const p = studentAt(route, time, i);
-        const kind = i ? 'girl' : 'boy';
-        show(kind, p, look(kind, 0));
+      if (room.id !== 'main-3-0') {
+        for (const [i, route] of lanes.entries()) {
+          const p = studentAt(route, time, i);
+          const kind = i ? 'girl' : 'boy';
+          show(kind, p, look(kind, 0));
+        }
       }
       if (Math.abs(room.center - y) > 9 || (x - origin) * room.side < -2.4) continue;
       const fixed = (x, y, heading, sit = 0) => ({ x, y, heading, sit, walking: false, travelled: 0 });
-      show(
-        'teacher',
-        fixed(room.side * 6.4, room.center + 3.66, Math.PI + 0.22 * Math.sin(time * 0.72)),
-        teacher,
-      );
-      if (!phase.teaching) continue;
+      show('teacher', fixed(room.side * 6.4, room.center + 3.66, Math.PI + 0.22 * Math.sin(time * 0.72)), teacher);
+      if (!phase.teaching && session.id !== 'recess') continue;
       for (const i of portrait ? [4, 8] : [0, 4, 8, 10]) {
         const desk = desks[i];
         const kind = i === 4 || i === 8 ? 'girl' : 'boy';
         show(kind, fixed(desk.x, desk.y - DESK_SEAT_OFFSET, 0, 1), look(kind, i < 8 ? 1 : 2));
       }
     }
-    if (!phase.teaching && count < 2) {
+    if (!phase.teaching && count < 2 && !(wing === 'main' && level === 3)) {
       for (const i of count ? [1] : [0, 1]) {
         const t = (phase.time / phase.duration + i * 0.5) % 1;
         show(
@@ -235,7 +279,7 @@ export function schoolLife(scene, people, contact, crowd, inView) {
 // neither prefect jumps when lessons change or the player returns outdoors.
 const dutyDuration = DAY - timetable[0].duration - timetable.at(-1).duration;
 function gateDuty(elapsed, i) {
-  const time = elapsed % DAY - timetable[0].duration;
+  const time = (elapsed % DAY) - timetable[0].duration;
   const leg = dutyDuration / (i ? 14 : 16);
   const index = Math.floor(time / leg);
   const local = time - index * leg;
@@ -246,64 +290,84 @@ function gateDuty(elapsed, i) {
   const travel = length * 1.3;
   const u = T.MathUtils.clamp(t / travel, 0, 1);
   const distance = length * T.MathUtils.smoothstep(u, 0, 1);
-  const speed = 6 * u * (1 - u) * length / travel;
-  const turn = T.MathUtils.smoothstep(t, -.8, 0) - T.MathUtils.smoothstep(t, travel, travel + .8);
-  const rest = -side * .45;
-  const walking = side * (out ? 1 : -1) * Math.PI / 2;
+  const speed = (6 * u * (1 - u) * length) / travel;
+  const turn = T.MathUtils.smoothstep(t, -0.8, 0) - T.MathUtils.smoothstep(t, travel, travel + 0.8);
+  const rest = -side * 0.45;
+  const walking = (side * (out ? 1 : -1) * Math.PI) / 2;
   const facing = T.MathUtils.lerp(rest, walking, turn);
   return {
     x: (i ? 21 : 19) + side * (out ? distance : length - distance),
     rotation: T.MathUtils.lerp(Math.PI, facing, T.MathUtils.smoothstep(time, 0, 1.2)),
-    moving: Math.min(1, speed / .8),
+    moving: Math.min(1, speed / 0.8),
     metres: index * length + distance,
   };
 }
 
 export function gateTraffic(people, scene, field, material, crowd) {
   const walkers = [];
-  for (const [i, name] of ['boy', 'girl'].entries()) {
+  function addWalker(name, i, yard) {
     const source = people[name];
-    if (!source) continue;
+    if (!source) return;
     const root = clone(source.scene);
     const mixer = new T.AnimationMixer(root);
     const clip = source.animations.find((c) => c.name.split('.')[0] === 'walk');
-    if (!clip || !(root.userData.walk_stride > 0)) continue;
+    if (!clip || !(root.userData.walk_stride > 0)) return;
     root.traverse((o) => {
       if (o.isSkinnedMesh) {
         o.material = material(name, o.material.map);
         o.frustumCulled = false;
       }
     });
-    const scale = dressStudent(root, name, i + 1, people, material);
+    const scale = dressStudent(root, name, yard ? 4 : i + 1, people, material);
     scene.add(root);
     const walk = mixer.clipAction(clip).play();
     const idle = mixer.clipAction(source.animations.find((c) => c.name.split('.')[0] === 'idle')).play();
-    walkers.push({ root, mixer, walk, idle, i, scale });
+    walkers.push({ root, mixer, walk, idle, i, scale, yard });
+  }
+  addWalker('boy', 0);
+  addWalker('girl', 1);
+  let visited = false;
+  function visitYard() {
+    addWalker('boy', 0, { at: [-6, 1], to: [-13, 1], face: 0, pause: 3 });
+    addWalker('girl', 1, { at: [-11, 3.1], to: [-6, 3.1], face: Math.PI, pause: 4 });
+    visited = true;
   }
   return (elapsed, camera) => {
     const near = Math.hypot(camera.position.x - 18, camera.position.z - 149) < 42;
     const { session, time } = phaseAt(elapsed);
     const leaving = session.id === 'home';
-    for (const { root, mixer, walk, idle, i, scale } of walkers) {
-      root.visible = near;
+    const inYard = Math.hypot(camera.position.x + 9, camera.position.z - 136) < 19;
+    if (inYard && !visited) visitYard();
+    for (const { root, mixer, walk, idle, i, scale, yard } of walkers) {
+      root.visible = yard ? inYard : near;
       if (!root.visible) continue;
       // Finish at the entrance or pickup point instead of snapping eleven metres
       // backwards every time the walk reaches the end of the strip.
-      const duty = !leaving && session.id !== 'arrival' ? gateDuty(elapsed, i) : null;
-      const metres = duty?.metres ?? Math.min(11, Math.max(0, time - i * 1.7) * 1.24);
-      const moving = duty?.moving ?? T.MathUtils.smoothstep(Math.min(metres, 11 - metres), 0, .45);
+      const patrol = yard && routeAt(yard, elapsed + i * 2);
+      const duty = !yard && !leaving && session.id !== 'arrival' ? gateDuty(elapsed, i) : null;
+      const metres = patrol?.distance ?? duty?.metres ?? Math.min(11, Math.max(0, time - i * 1.7) * 1.24);
+      const moving = patrol?.moving ?? duty?.moving ?? T.MathUtils.smoothstep(Math.min(metres, 11 - metres), 0, 0.45);
       walk.setEffectiveWeight(moving);
       idle.setEffectiveWeight(1 - moving);
-      idle.time = time % idle.getClip().duration;
+      idle.time = elapsed % idle.getClip().duration;
       const direction = (i ? -1 : 1) * (leaving ? -1 : 1);
-      const x = duty?.x ?? (i ? 21 : 19) + direction * (leaving ? metres : metres - 11);
-      const z = 148.1 + i * .83;
+      const x = patrol?.x ?? duty?.x ?? (i ? 21 : 19) + direction * (leaving ? metres : metres - 11);
+      const z = patrol ? 140 - patrol.y : 148.1 + i * 0.83;
       const { x: px, y: pz } = field.uniforms.uWalker.value;
-      const lane = crowd.pass(x, 140-z, direction * Math.PI/2, px, 140-pz, (_,Y) => Y > -10 && Y < -7);
+      const lane = crowd.pass(x, 140 - z, (direction * Math.PI) / 2, px, 140 - pz, (_, Y) =>
+        yard ? Y > 0 && Y < 4 : Y > -10 && Y < -7,
+      );
       const depth = 140 - lane.y;
       crowd.add(x, lane.y);
       root.position.set(x, field.heightAt(x, depth), depth);
-      root.rotation.y = duty?.rotation ?? direction * (Math.PI / 2 + (leaving ? 0 : Math.PI / 2 * T.MathUtils.smoothstep(metres, 10, 11)));
+      if (patrol) {
+        const delta = Math.PI - patrol.heading - root.rotation.y;
+        root.rotation.y += 0.2 * Math.atan2(Math.sin(delta), Math.cos(delta));
+      } else {
+        root.rotation.y =
+          duty?.rotation ??
+          direction * (Math.PI / 2 + (leaving ? 0 : (Math.PI / 2) * T.MathUtils.smoothstep(metres, 10, 11)));
+      }
       walk.time = ((metres / (scale * root.userData.walk_stride)) % 1) * walk.getClip().duration;
       mixer.update(0);
     }
